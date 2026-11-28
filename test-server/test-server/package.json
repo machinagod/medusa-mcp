@@ -47,5 +47,14 @@
   "engines": {
     "node": ">=20"
   },
-  "packageManager": "yarn@4.9.2"
+  "packageManager": "yarn@4.9.2",
+  "resolutions": {
+    "react-router-dom@npm:6.30.3": "6.30.6",
+    "fast-xml-parser@npm:5.2.5": "^5.12.1",
+    "immutable@npm:~3.7.6": "~3.8.4",
+    "ajv@npm:~8.13.0": "^8.20.0",
+    "lodash@npm:~4.17.0": "^4.18.1",
+    "qs@npm:~6.14.0": "^6.17.1",
+    "qs@npm:~6.16.0": "^6.17.1"
+  }
 }
