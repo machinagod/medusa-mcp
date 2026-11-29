@@ -3,8 +3,7 @@ import { defineCompetitorDiscoveryTools } from "../src/services/competitor-disco
 
 const call = vi.fn();
 const tools = () => defineCompetitorDiscoveryTools(call);
-const tool = (name: string): any =>
-    tools().find((t: any) => t.name === name);
+const tool = (name: string): any => tools().find((t: any) => t.name === name);
 
 beforeEach(() => {
     call.mockReset();
@@ -30,7 +29,10 @@ describe("competitor-discovery tools", () => {
     });
 
     it("next_batch GETs the forward queue with limit/force", async () => {
-        await tool("competitor_discovery_next_batch").handler({ limit: 10, force: true });
+        await tool("competitor_discovery_next_batch").handler({
+            limit: 10,
+            force: true
+        });
         expect(call).toHaveBeenCalledWith(
             "get",
             "/admin/competitor-prices/discovery/next-batch",
@@ -46,7 +48,13 @@ describe("competitor-discovery tools", () => {
         expect(call).toHaveBeenCalledWith(
             "post",
             "/admin/competitor-prices/discovery/submit",
-            { body: { watch_id: "w1", product_id: undefined, listings: [{ competitor_handle: "h", url: "u" }] } }
+            {
+                body: {
+                    watch_id: "w1",
+                    product_id: undefined,
+                    listings: [{ competitor_handle: "h", url: "u" }]
+                }
+            }
         );
     });
 
@@ -60,7 +68,9 @@ describe("competitor-discovery tools", () => {
     });
 
     it("catalog_next_batch GETs the reverse queue", async () => {
-        await tool("competitor_discovery_catalog_next_batch").handler({ limit: 3 });
+        await tool("competitor_discovery_catalog_next_batch").handler({
+            limit: 3
+        });
         expect(call).toHaveBeenCalledWith(
             "get",
             "/admin/competitor-prices/discovery/catalog/next-batch",
@@ -76,12 +86,21 @@ describe("competitor-discovery tools", () => {
         expect(call).toHaveBeenCalledWith(
             "post",
             "/admin/competitor-prices/discovery/catalog/submit",
-            { body: { competitor_id: undefined, competitor_handle: "egi-pt", listings: [{ url: "u" }] } }
+            {
+                body: {
+                    competitor_id: undefined,
+                    competitor_handle: "egi-pt",
+                    listings: [{ url: "u" }]
+                }
+            }
         );
     });
 
     it("fix_parser forwards the whole body", async () => {
-        await tool("competitor_discovery_fix_parser").handler({ competitor_handle: "x", deactivate: true });
+        await tool("competitor_discovery_fix_parser").handler({
+            competitor_handle: "x",
+            deactivate: true
+        });
         expect(call).toHaveBeenCalledWith(
             "post",
             "/admin/competitor-prices/discovery/fix-parser",
@@ -101,12 +120,18 @@ describe("competitor-discovery tools", () => {
     it("stats GETs with no options and wraps the result as MCP text", async () => {
         call.mockResolvedValue({ count: 3 });
         const res: any = await tool("competitor_discovery_stats").handler({});
-        expect(call).toHaveBeenCalledWith("get", "/admin/competitor-prices/discovery/stats");
+        expect(call).toHaveBeenCalledWith(
+            "get",
+            "/admin/competitor-prices/discovery/stats"
+        );
         expect(res.content[0].text).toContain('"count": 3');
     });
 
     it("parser_issues GETs the parser-issues route", async () => {
         await tool("competitor_discovery_parser_issues").handler({});
-        expect(call).toHaveBeenCalledWith("get", "/admin/competitor-prices/discovery/parser-issues");
+        expect(call).toHaveBeenCalledWith(
+            "get",
+            "/admin/competitor-prices/discovery/parser-issues"
+        );
     });
 });

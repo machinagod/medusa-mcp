@@ -23,7 +23,9 @@ describe("tool module registry", () => {
 
     it("returns tools whose handlers are callable", async () => {
         const tools = await loadToolModules(ctx());
-        const stats: any = tools.find((t: any) => t.name === "competitor_discovery_stats");
+        const stats: any = tools.find(
+            (t: any) => t.name === "competitor_discovery_stats"
+        );
         expect(stats).toBeTruthy();
         const res = await stats.handler({});
         expect(res).toHaveProperty("content");
@@ -36,7 +38,9 @@ describe("tool module registry", () => {
     });
 
     it("returns [] when the modules dir can't be scanned", async () => {
-        const tools = await loadToolModules(ctx(), { dir: join(__dirname, "no", "such", "dir") });
+        const tools = await loadToolModules(ctx(), {
+            dir: join(__dirname, "no", "such", "dir")
+        });
         expect(tools).toEqual([]);
     });
 });

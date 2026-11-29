@@ -1,6 +1,5 @@
 [![MseeP.ai Security Assessment Badge](https://mseep.net/pr/sgfgov-medusa-mcp-badge.png)](https://mseep.ai/app/sgfgov-medusa-mcp)
 
-
 # `medusa-mcp`
 
 ## Overview
@@ -21,26 +20,21 @@ These servers are used in areas like AI, IoT, and enterprise software to connect
 
 ### 🔑 Key Features
 
-- **Modular Architecture** – Composable services for flexibility  
-- **High Efficiency** – Optimized for speed and scale  
-- **Extensible Design** – Add new capabilities easily  
-- **Cross-Environment Deployment** – Cloud, on-prem, or hybrid  
-- **AI-Ready Interfaces** – Integrate LLMs and tools seamlessly  
+- **Modular Architecture** – Composable services for flexibility
+- **High Efficiency** – Optimized for speed and scale
+- **Extensible Design** – Add new capabilities easily
+- **Cross-Environment Deployment** – Cloud, on-prem, or hybrid
+- **AI-Ready Interfaces** – Integrate LLMs and tools seamlessly
 
 ### 🧠 Role in AI Systems
 
 MCP servers allow AI agents to:
 
-- Access real-time data from APIs, files, or databases  
-- Automate business processes (e.g., order fulfillment, pricing updates)  
-- Interact with external services in a secure and controlled way  
+- Access real-time data from APIs, files, or databases
+- Automate business processes (e.g., order fulfillment, pricing updates)
+- Interact with external services in a secure and controlled way
 
 ---
-
-
-
-
-
 
 ---
 
@@ -50,17 +44,17 @@ Using `medusa-mcp`, Medusa JS can:
 
 - Automate workflows (e.g., inventory or pricing adjustments)
 - Connect with external tools (email, analytics, etc.)
-- Use AI agents to analyze trends and trigger actions  
+- Use AI agents to analyze trends and trigger actions
 - Enable scalable, modular architecture for commerce platforms
 
 ---
 
 ## ✨ Features
 
-- ✅ **Model Context Protocol (MCP)** support  
-- 📈 **Scalable** infrastructure  
-- 🧱 **Extensible** plugin architecture  
-- 🔗 **Integrated** with Medusa JS SDK  
+- ✅ **Model Context Protocol (MCP)** support
+- 📈 **Scalable** infrastructure
+- 🧱 **Extensible** plugin architecture
+- 🔗 **Integrated** with Medusa JS SDK
 
 ---
 
@@ -121,9 +115,9 @@ You can convert this MCP server into a Claude Skill using the `mcp-to-skill.py` 
    ```
 
    This will create:
-   - `SKILL.md` – instructions for Claude  
-   - `executor.py` – MCP communication handler  
-   - `mcp-config.json` – MCP server configuration  
+   - `SKILL.md` – instructions for Claude
+   - `executor.py` – MCP communication handler
+   - `mcp-config.json` – MCP server configuration
    - `package.json` – minimal dependencies for the skill
 
 4. **Install the Skill for Claude**:
@@ -140,12 +134,12 @@ Claude will automatically discover the new Skill on next startup.
 
 ## 🌍 Environment Variables
 
-| Variable              | Description                          |
-|-----------------------|--------------------------------------|
-| `MEDUSA_BACKEND_URL`  | Your Medusa backend URL              |
-| `PUBLISHABLE_KEY`     | Your Medusa publishable API key      |
-| `MEDUSA_USERNAME`     | Medusa admin username (for admin)    |
-| `MEDUSA_PASSWORD`     | Medusa admin password (for admin)    |
+| Variable             | Description                       |
+| -------------------- | --------------------------------- |
+| `MEDUSA_BACKEND_URL` | Your Medusa backend URL           |
+| `PUBLISHABLE_KEY`    | Your Medusa publishable API key   |
+| `MEDUSA_USERNAME`    | Medusa admin username (for admin) |
+| `MEDUSA_PASSWORD`    | Medusa admin password (for admin) |
 
 Server runs at: [http://localhost:3000](http://localhost:3000)
 
@@ -170,10 +164,10 @@ Here's how the `medusa-mcp` server fits into a typical setup with Medusa JS and 
     | - AI-Ready Interface        |
     | - Plugin Support            |
     +------+----------------------+
-                   |                             
+                   |
                    +
-                   |                                                         
-                   v                                                         
+                   |
+                   v
          +-------------------+
          | Medusa Backend    |
          | (Products, Orders)|
@@ -193,7 +187,6 @@ Here's how the `medusa-mcp` server fits into a typical setup with Medusa JS and 
       | (e.g., Payments, Email) |
       +-------------------------+
 ```
-
 
 ## 🧪 Customization
 

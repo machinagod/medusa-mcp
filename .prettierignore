@@ -1,0 +1,22 @@
+# Prettier 3 also honours .gitignore; these are listed explicitly so the
+# pre-commit hook and `prettier --check .` agree no matter what git ignores.
+
+# Dependencies, build output, caches
+node_modules/
+dist/
+coverage/
+
+# Lockfiles (owned by npm / yarn)
+package-lock.json
+yarn.lock
+
+# Medusa OpenAPI specs, vendored from @medusajs (read at runtime)
+src/oas/
+
+# Types generated from those specs (~150k lines)
+src/types/admin-json.ts
+src/types/store-json.ts
+
+# Separate Medusa project (yarn 4, its own toolchain and style) used as the
+# integration-test backend
+test-server/

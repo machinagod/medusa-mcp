@@ -184,8 +184,8 @@ export default class MedusaAdminService {
             method,
             headers: {
                 "Content-Type": "application/json",
-                Accept: "application/json",
-                Authorization: `Bearer ${this.adminToken}`
+                "Accept": "application/json",
+                "Authorization": `Bearer ${this.adminToken}`
             },
             ...(query ? { query } : {}),
             ...(opts.body ? { body: JSON.stringify(opts.body) } : {})

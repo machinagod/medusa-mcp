@@ -28,7 +28,10 @@ describe("startHttp", () => {
         expect(health.status).toBe(200);
         expect(await health.json()).toEqual({ status: "ok" });
 
-        const unauth = await fetch(`${base}/mcp`, { method: "POST", body: "{}" });
+        const unauth = await fetch(`${base}/mcp`, {
+            method: "POST",
+            body: "{}"
+        });
         expect(unauth.status).toBe(401);
 
         const authed = await fetch(`${base}/mcp`, {
@@ -47,9 +50,9 @@ describe("startHttp", () => {
         const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
             method: "POST",
             headers: {
-                Authorization: "Bearer tok",
+                "Authorization": "Bearer tok",
                 "Content-Type": "application/json",
-                Accept: "application/json, text/event-stream"
+                "Accept": "application/json, text/event-stream"
             },
             body: JSON.stringify({
                 jsonrpc: "2.0",

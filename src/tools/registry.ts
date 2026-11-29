@@ -51,17 +51,23 @@ export async function loadToolModules(
                     !!c && typeof (c as ToolModule).defineTools === "function"
             );
             if (!def) {
-                console.error(`[tools] ${file} exports no ToolModule — skipped`);
+                console.error(
+                    `[tools] ${file} exports no ToolModule — skipped`
+                );
                 continue;
             }
             if (seen.has(def.name)) {
-                console.error(`[tools] duplicate module "${def.name}" (${file}) — skipped`);
+                console.error(
+                    `[tools] duplicate module "${def.name}" (${file}) — skipped`
+                );
                 continue;
             }
             seen.add(def.name);
             const built = def.defineTools(ctx);
             tools.push(...built);
-            console.error(`[tools] loaded module "${def.name}" (${built.length} tools)`);
+            console.error(
+                `[tools] loaded module "${def.name}" (${built.length} tools)`
+            );
         } catch (err) {
             console.error(`[tools] failed to load ${file}:`, err);
         }

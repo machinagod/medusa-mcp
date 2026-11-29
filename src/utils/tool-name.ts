@@ -19,18 +19,24 @@ const HARNESS_PREFIX_BUDGET = 19; // len("mcp__medusa-store__")
 const API_TOOL_NAME_CAP = 64;
 
 export const MAX_RAW_NAME = (() => {
-  const override = Number(process.env.MEDUSA_TOOL_NAME_MAX);
-  if (Number.isFinite(override) && override > 8) return Math.floor(override);
-  return API_TOOL_NAME_CAP - HARNESS_PREFIX_BUDGET; // 45
+    const override = Number(process.env.MEDUSA_TOOL_NAME_MAX);
+    if (Number.isFinite(override) && override > 8) return Math.floor(override);
+    return API_TOOL_NAME_CAP - HARNESS_PREFIX_BUDGET; // 45
 })();
 
 const HASH_LEN = 6;
 
-export function clampToolName(name: string, max: number = MAX_RAW_NAME): string {
-  if (name.length <= max) return name;
-  const hash = createHash("sha1").update(name).digest("hex").slice(0, HASH_LEN);
-  const head = name.slice(0, max - HASH_LEN - 1); // room for "_" + hash
-  return `${head}_${hash}`;
+export function clampToolName(
+    name: string,
+    max: number = MAX_RAW_NAME
+): string {
+    if (name.length <= max) return name;
+    const hash = createHash("sha1")
+        .update(name)
+        .digest("hex")
+        .slice(0, HASH_LEN);
+    const head = name.slice(0, max - HASH_LEN - 1); // room for "_" + hash
+    return `${head}_${hash}`;
 }
 
 /**
@@ -45,5 +51,5 @@ export function clampToolName(name: string, max: number = MAX_RAW_NAME): string 
 const PROPERTY_KEY_RE = /^[a-zA-Z0-9_.-]{1,64}$/;
 
 export function isApiSafePropertyKey(name: string): boolean {
-  return PROPERTY_KEY_RE.test(name);
+    return PROPERTY_KEY_RE.test(name);
 }

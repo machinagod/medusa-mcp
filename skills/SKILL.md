@@ -11,10 +11,12 @@ This skill provides dynamic access to the medusa-mcp MCP server without loading 
 ## Context Efficiency
 
 Traditional MCP approach:
+
 - All 299 tools loaded at startup
 - Estimated context: 149500 tokens
 
 This skill approach:
+
 - Metadata only: ~100 tokens
 - Full instructions (when used): ~5k tokens
 - Tool execution: 0 tokens (runs externally)
@@ -22,6 +24,7 @@ This skill approach:
 ## How This Works
 
 Instead of loading all MCP tool definitions upfront, this skill:
+
 1. Tells you what tools are available (just names and brief descriptions)
 2. You decide which tool to call based on the user's request
 3. Generate a JSON command to invoke the tool
@@ -34,15 +37,14 @@ Instead of loading all MCP tool definitions upfront, this skill:
 When used with a third-party provider, such as Google, the request returns a `location` property. You redirect to the specified URL in your storefront to continue authentication with the third-party service.
 
 - `PostActor_typeAuth_providerCallback`: This API route is used by your storefront or frontend application when a third-party provider redirects to it after authentication. It validates the authentication with the third-party provider and, if successful, returns an authentication token. All query parameters received from the third-party provider, such as `code`, `state`, and `error`, must be passed as query parameters to this route.
-You can decode the JWT token using libraries like [react-jwt](https://www.npmjs.com/package/react-jwt) in the storefront. If the decoded data doesn't  have an `actor_id` property, then you must register the customer using the Create Customer API route passing the token in the request's Authorization header.
+  You can decode the JWT token using libraries like [react-jwt](https://www.npmjs.com/package/react-jwt) in the storefront. If the decoded data doesn't have an `actor_id` property, then you must register the customer using the Create Customer API route passing the token in the request's Authorization header.
 
 - `PostActor_typeAuth_provider_register`: This API route retrieves a registration JWT token of a customer that hasn't been registered yet. The token is used in the header of requests that create a customer.
 - `PostActor_typeAuth_providerResetPassword`: Generate a reset password token for a customer. This API route doesn't reset the customer password or send them the reset instructions in a notification.
 
 Instead, This API route emits the `auth.password_reset` event, passing it the token as a payload. You can listen to that event in a subscriber as explained in [this guide](https://docs.medusajs.com/resources/commerce-modules/auth/reset-password), then send the customer a notification. The notification is sent using a [Notification Module Provider](https://docs.medusajs.com/resources/infrastructure-modules/notification), and it should have a URL that accepts a `token` query parameter, allowing the customer to reset their password from the storefront.
 
-
- Use the generated token to update the customer's password using the [Reset Password API route](https://docs.medusajs.com/api/store#auth_postactor_typeauth_providerupdate).
+Use the generated token to update the customer's password using the [Reset Password API route](https://docs.medusajs.com/api/store#auth_postactor_typeauth_providerupdate).
 
 - `PostActor_typeAuth_providerUpdate`: Reset a customer's password using a reset-password token generated with the [Generate Reset Password Token API route](https://docs.medusajs.com/api/store#auth_postactor_typeauth_providerresetpassword). You pass the token as a bearer token in the request's Authorization header.
 - `PostSession`: Set the cookie session ID of a customer. The customer must be previously authenticated with the `/auth/customer/{provider}` API route first, as the JWT token is required in the header of the request.
@@ -76,9 +78,9 @@ Instead, This API route emits the `auth.password_reset` event, passing it the to
 - `PostOrdersIdTransferRequest`: Request an order to be transfered to the logged-in customer's account. The transfer is confirmed using the [Accept Order Transfer](https://docs.medusajs.com/api/store#orders_postordersidtransferaccept) API route.
 - `PostPaymentCollections`: Create a payment collection for a cart. This is used during checkout, where the payment collection holds the cart's payment sessions.
 - `PostPaymentCollectionsIdPaymentSessions`: Initialize and add a payment session to a payment collection. This is used during checkout, where you create a payment collection for the cart, then initialize a payment session for the payment provider that the customer chooses.
-It's highly recommended to have an amount greater than `0` in the payment collection, as some payment providers, such as Stripe, require a non-zero amount to create a payment session. Otherwise, an error will be thrown on the payment provider's side.
-In cases where you want to create a payment session for a payment collection with an amount of `0`, you can use the Manual System Payment Provider instead of third-party payment providers. The Manual System Payment Provider is built into Medusa and allows you to create payment sessions without interacting with an external payment provider.
-Make sure to configure the Manual System Payment Provider in your store's region. Learn more in the [Manage Region](https://docs.medusajs.com/user-guide/settings/regions#edit-region-details) user guide.
+  It's highly recommended to have an amount greater than `0` in the payment collection, as some payment providers, such as Stripe, require a non-zero amount to create a payment session. Otherwise, an error will be thrown on the payment provider's side.
+  In cases where you want to create a payment session for a payment collection with an amount of `0`, you can use the Manual System Payment Provider instead of third-party payment providers. The Manual System Payment Provider is built into Medusa and allows you to create payment sessions without interacting with an external payment provider.
+  Make sure to configure the Manual System Payment Provider in your store's region. Learn more in the [Manage Region](https://docs.medusajs.com/user-guide/settings/regions#edit-region-details) user guide.
 
 - `GetPaymentProviders`: Retrieve a list of payment providers. You must provide the `region_id` query parameter to retrieve the payment providers enabled in that region.
 - `GetProductCategories`: Retrieve a list of product categories. The product categories can be filtered by fields such as `id`. The product categories can also be sorted or paginated.
@@ -91,13 +93,13 @@ Make sure to configure the Manual System Payment Provider in your store's region
 
 You can retrieve the content of the products translated to a specific locale either by passing the `locale` query parameter or by setting the `x-medusa-locale` header to the desired locale code in BCP 47 format. If you don't pass a locale, and your store has a default locale, the default locale will be used.
 
-With localization, the products' content like title and description will be in the specified locale if a translation is available,  and fallback to the original content otherwise. Learn more in the [Localization](#localization) section.
+With localization, the products' content like title and description will be in the specified locale if a translation is available, and fallback to the original content otherwise. Learn more in the [Localization](#localization) section.
 
 - `GetProductsId`: Retrieve a product by its ID. You can expand the product's relations or select the fields that should be returned.
 
 You can retrieve the content of the product translated to a specific locale either by passing the `locale` query parameter or by setting the `x-medusa-locale` header to the desired locale code in BCP 47 format. If you don't pass a locale, and your store has a default locale, the default locale will be used.
 
-With localization, the product's content like title and description will be in the specified locale if a translation is available,  and fallback to the original content otherwise. Learn more in the [Localization](#localization) section.
+With localization, the product's content like title and description will be in the specified locale if a translation is available, and fallback to the original content otherwise. Learn more in the [Localization](#localization) section.
 
 - `GetRegions`: Retrieve a list of regions. The regions can be filtered by fields such as `id`. The regions can also be sorted or paginated.
 - `GetRegionsId`: Retrieve a region by its ID. You can expand the region's relations or select the fields that should be returned.
@@ -233,7 +235,7 @@ To cancel the fulfillment, the `cancelFulfillment` method of the associated fulf
 - `AdminPostInventoryItemsIdLocationLevelsLocation_id`: This tool helps store administors. Updates the details of an inventory item's inventory level using its associated location ID.
 - `AdminGetInvites`: This tool helps store administors. Retrieve a list of invites. The invites can be filtered by fields such as `id`. The invites can also be sorted or paginated.
 - `AdminPostInvitesAccept`: This tool helps store administors. Accept an invite and create a new user.
-Since the user isn't created yet, the JWT token used in the authorization header is retrieved from the `/auth/user/emailpass/register` API route (or a provider other than `emailpass`). The user can then authenticate using the `/auth/user/emailpass` API route.
+  Since the user isn't created yet, the JWT token used in the authorization header is retrieved from the `/auth/user/emailpass/register` API route (or a provider other than `emailpass`). The user can then authenticate using the `/auth/user/emailpass` API route.
 
 - `AdminGetInvitesId`: This tool helps store administors. Retrieve an invite by its ID. You can expand the invite's relations or select the fields that should be returned.
 - `AdminPostInvitesIdResend`: This tool helps store administors. Refresh the token of an invite.
@@ -247,7 +249,7 @@ Since the user isn't created yet, the JWT token used in the authorization header
 - `AdminPostOrderEditsIdConfirm`: This tool helps store administors. Confirm an order edit request and apply the changes on the order.
 - `AdminPostOrderEditsIdItems`: This tool helps store administors. Add new items to an order edit. These items will have the action `ITEM_ADD`.
 - `AdminPostOrderEditsIdItemsItemItem_id`: This tool helps store administors. Update an existing order item's quantity of an order edit.
-You can also use this API route to remove an item from an order by setting its quantity to `0`.
+  You can also use this API route to remove an item from an order by setting its quantity to `0`.
 
 - `AdminPostOrderEditsIdItemsAction_id`: This tool helps store administors. Update an added item in the order edit by the ID of the item's `ITEM_ADD` action.
 
@@ -271,9 +273,7 @@ Once the execution finishes successfully, a notification is created for the expo
 - `AdminPostOrdersIdCancel`: This tool helps store administors. Cancel an order. The cancelation fails if:
 - The order has captured payments.
 
-
 - The order has refund payments.
-
 
 - The order has fulfillments that aren't canceled.
 
@@ -340,7 +340,7 @@ Once the execution finishes successfully, a notification is created for the expo
 - `AdminPostProductsIdVariantsVariant_idInventoryItemsInventory_item_id`: This tool helps store administors. Update the inventory item that manages the inventory details of a product variant.
 - `AdminGetPromotions`: This tool helps store administors. Retrieve a list of promotions. The promotions can be filtered by fields such as `id`. The promotions can also be sorted or paginated.
 - `AdminGetPromotionsRuleAttributeOptionsRule_type`: This tool helps store administors. Retrieve a list of potential rule attributes for the promotion and application method types specified in the query parameters.
-Only the attributes of the rule type specified in the path parameter are retrieved:
+  Only the attributes of the rule type specified in the path parameter are retrieved:
 - If `rule_type` is `rules`, the attributes of the promotion's type are retrieved.
 
 - If `rule_type` is `target-rules`, the target rules' attributes of the application method's type are retrieved.
@@ -348,7 +348,7 @@ Only the attributes of the rule type specified in the path parameter are retriev
 - If `rule_type` is `buy-rules`, the buy rules' attributes of the application method's type are retrieved.
 
 - `AdminGetPromotionsRuleValueOptionsRule_typeRule_attribute_id`: This tool helps store administors. Retrieve all potential values for promotion rules and target and buy rules based on the specified rule attribute and type.
-For example, if you provide the ID of the `currency_code` rule attribute, and set `rule_type` to `rules`, a list of currencies are retrieved in label-value pairs.
+  For example, if you provide the ID of the `currency_code` rule attribute, and set `rule_type` to `rules`, a list of currencies are retrieved in label-value pairs.
 
 - `AdminGetPromotionsId`: This tool helps store administors. Retrieve a promotion by its ID. You can expand the promotion's relations or select the fields that should be returned.
 - `AdminPostPromotionsIdBuyRulesBatch`: This tool helps store administors. Manage the buy rules of a `buyget` promotion to create, update, or delete them.
@@ -371,22 +371,22 @@ For example, if you provide the ID of the `currency_code` rule attribute, and se
 - `AdminGetReturnsId`: This tool helps store administors. Retrieve a return by its ID. You can expand the return's relations or select the fields that should be returned.
 - `AdminPostReturnsIdCancel`: This tool helps store administors. Cancel a return.
 - `AdminPostReturnsIdDismissItems`: This tool helps store administors. Add damaged items, whose quantity is to be dismissed, to a return. These items will have the action `RECEIVE_DAMAGED_RETURN_ITEM`.
-- `AdminPostReturnsIdDismissItemsAction_id`: This tool helps store administors. Update a damaged item, whose quantity is to be dismissed, in the return by the ID of the  item's `RECEIVE_DAMAGED_RETURN_ITEM` action.
+- `AdminPostReturnsIdDismissItemsAction_id`: This tool helps store administors. Update a damaged item, whose quantity is to be dismissed, in the return by the ID of the item's `RECEIVE_DAMAGED_RETURN_ITEM` action.
 
 Every item has an `actions` property, whose value is an array of actions. You can check the action's name using its `action` property, and use the value of the `id` property. return.
 
 - `AdminPostReturnsIdReceive`: This tool helps store administors. Start a return receival process to be later confirmed using the `/admin/returns/:id/receive/confirm` API route.
 - `AdminPostReturnsIdReceiveItems`: This tool helps store administors. Add received items in a return. These items will have the action `RECEIVE_RETURN_ITEM`.
-- `AdminPostReturnsIdReceiveItemsAction_id`: This tool helps store administors. Update a received item in the return by the ID of the  item's `RECEIVE_RETURN_ITEM` action.
+- `AdminPostReturnsIdReceiveItemsAction_id`: This tool helps store administors. Update a received item in the return by the ID of the item's `RECEIVE_RETURN_ITEM` action.
 
 Every item has an `actions` property, whose value is an array of actions. You can check the action's name using its `action` property, and use the value of the `id` property. return.
 
-- `AdminPostReturnsIdReceiveConfirm`: This tool helps store administors. Confirm that a return has been received. This updates the quantity of the items received, if not damaged, and  reflects the changes on the order.
+- `AdminPostReturnsIdReceiveConfirm`: This tool helps store administors. Confirm that a return has been received. This updates the quantity of the items received, if not damaged, and reflects the changes on the order.
 
 - `AdminPostReturnsIdRequest`: This tool helps store administors. Confirm a requested return. The changes are applied on the inventory quantity and the order only after the return has been confirmed as received using the `/admin/returns/:id/received/confirm`.
 
 - `AdminPostReturnsIdRequestItems`: This tool helps store administors. Add items that are requested to be returned. These items will have the action `RETURN_ITEM`.
-- `AdminPostReturnsIdRequestItemsAction_id`: This tool helps store administors. Update a requested item to be returned by the ID of the  item's `RETURN_ITEM` action.
+- `AdminPostReturnsIdRequestItemsAction_id`: This tool helps store administors. Update a requested item to be returned by the ID of the item's `RETURN_ITEM` action.
 
 Every item has an `actions` property, whose value is an array of actions. You can check the action's name using its `action` property, and use the value of the `id` property. return.
 
@@ -445,11 +445,11 @@ Every item has an `actions` property, whose value is an array of actions. You ca
 - `AdminPostWorkflowsExecutionsWorkflow_idStepsFailure`: This tool helps store administors. Set the status of a step in a workflow's execution as failed. This is useful for long-running workflows.
 - `AdminPostWorkflowsExecutionsWorkflow_idStepsSuccess`: This tool helps store administors. Set the status of a step in a workflow's execution as successful. This is useful for long-running workflows.
 - `AdminGetWorkflowsExecutionsWorkflow_idSubscribe`: This tool helps store administors. Subscribe to a workflow's execution to receive real-time information about its steps, status, and data.
-This route returns an event stream that you can consume using the [EventSource API](https://developer.mozilla.org/en-US/docs/Web/API/EventSource).
+  This route returns an event stream that you can consume using the [EventSource API](https://developer.mozilla.org/en-US/docs/Web/API/EventSource).
 
 - `AdminGetWorkflowsExecutionsWorkflow_idTransaction_id`: This tool helps store administors. Get the details of the workflow's execution.
 - `AdminGetWorkflowsExecutionsWorkflow_idTransaction_idStep_idSubscribe`: This tool helps store administors. Subscribe to a step in a workflow's execution to receive real-time information about its status and data.
-This route returns an event stream that you can consume using the [EventSource API](https://developer.mozilla.org/en-US/docs/Web/API/EventSource).
+  This route returns an event stream that you can consume using the [EventSource API](https://developer.mozilla.org/en-US/docs/Web/API/EventSource).
 
 - `AdminPostSession`: This tool helps store administors. Set the cookie session ID of an admin user. The admin must be previously authenticated with the `/auth/user/{provider}` API route first, as the JWT token is required in the header of the request.
 - `AdminPostAdminAuthTokenRefresh`: This tool helps store administors. Refresh the authentication token of a user. This is useful after authenticating a user with a third-party service to ensure the token holds the new user's details, or when you don't want users to re-login every day.
@@ -459,15 +459,14 @@ When used with a third-party provider, such as Google, the request returns a `lo
 
 - `AdminPostActor_typeAuth_providerCallback`: This tool helps store administors. This API route is used by your dashboard or frontend application when a third-party provider redirects to it after authentication. It validates the authentication with the third-party provider and, if successful, returns an authentication token. All query parameters received from the third-party provider, such as `code`, `state`, and `error`, must be passed as query parameters to this route.
 
-You can decode the JWT token using libraries like [react-jwt](https://www.npmjs.com/package/react-jwt) in the frontend. If the decoded data doesn't  have an `actor_id` property, then you must create a user, typically using the Accept Invite route passing the token in the request's Authorization header.
+You can decode the JWT token using libraries like [react-jwt](https://www.npmjs.com/package/react-jwt) in the frontend. If the decoded data doesn't have an `actor_id` property, then you must create a user, typically using the Accept Invite route passing the token in the request's Authorization header.
 
 - `AdminPostActor_typeAuth_provider_register`: This tool helps store administors. This API route retrieves a registration JWT token of a user that hasn't been registered yet. The token is used in the header of requests that create a user, such as the Accept Invite API route.
 - `AdminPostActor_typeAuth_providerResetPassword`: This tool helps store administors. Generate a reset password token for an admin user. This API route doesn't reset the admin's password or send them the reset instructions in a notification.
 
 Instead, This API route emits the `auth.password_reset` event, passing it the token as a payload. You can listen to that event in a subscriber as explained in [this guide](https://docs.medusajs.com/resources/commerce-modules/auth/reset-password), then send the user a notification. The notification is sent using a [Notification Module Provider](https://docs.medusajs.com/resources/infrastructure-modules/notification), and it should have the URL to reset the password in the Medusa Admin dashboard, such as `http://localhost:9000/app/reset-password?token=123`.
 
-
- Use the generated token to update the user's password using the [Reset Password API route](https://docs.medusajs.com/api/admin#auth_postactor_typeauth_providerupdate).
+Use the generated token to update the user's password using the [Reset Password API route](https://docs.medusajs.com/api/admin#auth_postactor_typeauth_providerupdate).
 
 - `AdminPostActor_typeAuth_providerUpdate`: This tool helps store administors. Reset an admin user's password using a reset-password token generated with the [Generate Reset Password Token API route](https://docs.medusajs.com/api/admin#auth_postactor_typeauth_providerresetpassword). You pass the token as a bearer token in the request's Authorization header.
 
@@ -516,6 +515,7 @@ This loads ONLY that tool's schema, not all tools.
 User: "Use medusa-mcp to do X"
 
 Your workflow:
+
 1. Identify tool: `example_tool`
 2. Generate call JSON
 3. Execute:
@@ -537,6 +537,7 @@ Returns the full schema, then you can generate the appropriate call.
 ## Error Handling
 
 If the executor returns an error:
+
 - Check the tool name is correct
 - Verify required arguments are provided
 - Ensure the MCP server is accessible
@@ -545,15 +546,15 @@ If the executor returns an error:
 
 Context usage comparison for this skill:
 
-| Scenario | MCP (preload) | Skill (dynamic) |
-|----------|---------------|-----------------|
-| Idle | 149500 tokens | 100 tokens |
-| Active | 149500 tokens | 5k tokens |
-| Executing | 149500 tokens | 0 tokens |
+| Scenario  | MCP (preload) | Skill (dynamic) |
+| --------- | ------------- | --------------- |
+| Idle      | 149500 tokens | 100 tokens      |
+| Active    | 149500 tokens | 5k tokens       |
+| Executing | 149500 tokens | 0 tokens        |
 
 Savings: ~96% reduction in typical usage
 
 ---
 
-*This skill was auto-generated from an MCP server configuration.*
-*Generator: mcp_to_skill.py*
+_This skill was auto-generated from an MCP server configuration._
+_Generator: mcp_to_skill.py_
