@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Prettier pre-commit hook: formats the staged files with the repo's own
+# Prettier binary, config (.prettierrc) and ignore file (.prettierignore), and
+# re-stages them. Installed by the `prepare` script (`npm install` / `npm ci`),
+# which sets `git config core.hooksPath .githooks`; see .githooks/install.sh.
+#
+# - Only staged, non-deleted regular files are touched (added, copied,
+#   modified, renamed). File names may contain spaces or newlines (-z).
+# - A fully staged file is formatted in place and re-added.
+# - A partially staged file (unstaged edits as well) is formatted in the INDEX
+#   only, from its staged blob, so the unstaged edits never sneak into the
+#   commit; the working copy is then formatted best-effort.
+# - Unknown file types and files in .prettierignore are left alone; a file
+#   Prettier can't parse fails the commit.
+# - Without node_modules the hook warns and skips (CI still checks).
+#
+# Skip once: `git commit --no-verify`, or SKIP_PRETTIER_HOOK=1 git commit ...
+set -euo pipefail
+
+[ "${SKIP_PRETTIER_HOOK:-}" = "1" ] && exit 0
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+prettier="$root/node_modules/.bin/prettier"
+status=0
+
+# --raw -z records: ":<oldmode> <newmode> <oldsha> <newsha> <status>" NUL
+# <path> NUL (renames/copies carry <old path> NUL <new path> NUL).
+staged_paths=()
+staged_modes=()
+staged_shas=()
+while IFS= read -r -d '' meta; do
+  IFS=' ' read -r _ newmode _ newsha st <<<"$meta"
+  IFS= read -r -d '' path
+  case "$st" in
+    R* | C*) IFS= read -r -d '' path ;;
+  esac
+  # Regular files only: skip symlinks (120000) and submodules (160000).
+  case "$newmode" in
+    100644 | 100755) ;;
+    *) continue ;;
+  esac
+  staged_paths+=("$path")
+  staged_modes+=("$newmode")
+  staged_shas+=("$newsha")
+done < <(git diff --cached --raw -z --no-abbrev --diff-filter=ACMR)
+
+[ "${#staged_paths[@]}" -eq 0 ] && exit 0
+
+if [ ! -x "$prettier" ]; then
+  echo "pre-commit: node_modules is missing; run 'npm ci'. Skipping Prettier (CI still checks)." >&2
+  exit 0
+fi
+
+# Fully staged = the working copy hashes to the staged blob. One git call for
+# all files that still exist on disk.
+existing=()
+for path in "${staged_paths[@]}"; do
+  [ -f "$path" ] && existing+=("$path")
+done
+worktree_shas=()
+if [ "${#existing[@]}" -gt 0 ]; then
+  while IFS= read -r sha; do worktree_shas+=("$sha"); done < <(git hash-object -- "${existing[@]}")
+fi
+
+full=()    # paths, fully staged
+partial=() # indexes into staged_*, partially staged
+j=0
+for i in "${!staged_paths[@]}"; do
+  path=${staged_paths[$i]}
+  worktree_sha=""
+  if [ -f "$path" ]; then
+    worktree_sha=${worktree_shas[$j]}
+    j=$((j + 1))
+  fi
+  if [ "$worktree_sha" = "${staged_shas[$i]}" ]; then
+    full+=("$path")
+  else
+    partial+=("$i")
+  fi
+done
+
+if [ "${#full[@]}" -gt 0 ]; then
+  # Prettier is not always idempotent (a second pass can still change a file,
+  # and `prettier --check` in CI would then fail), so when the first pass
+  # changed anything, run it once more.
+  if ! changed=$("$prettier" --write --list-different --ignore-unknown --no-error-on-unmatched-pattern -- "${full[@]}"); then
+    echo "pre-commit: Prettier failed (see above). Fix the file(s) or commit with --no-verify." >&2
+    status=1
+  elif [ -n "$changed" ]; then
+    "$prettier" --write --ignore-unknown --no-error-on-unmatched-pattern --log-level warn -- "${full[@]}" >/dev/null
+  fi
+  # Re-stage even after a failure: Prettier leaves a file it can't parse
+  # untouched, so this only stages the ones it formatted.
+  git add -- "${full[@]}"
+fi
+
+for i in ${partial[@]+"${partial[@]}"}; do
+  path=${staged_paths[$i]}
+  if ! formatted=$(git cat-file blob "${staged_shas[$i]}" |
+    "$prettier" --ignore-unknown --log-level warn --stdin-filepath "$path" |
+    "$prettier" --ignore-unknown --log-level warn --stdin-filepath "$path" |
+    git hash-object -w --stdin); then
+    echo "pre-commit: Prettier failed on staged $path (see above)." >&2
+    status=1
+    continue
+  fi
+  if [ "$formatted" != "${staged_shas[$i]}" ]; then
+    git update-index --cacheinfo "${staged_modes[$i]},$formatted,$path"
+    echo "pre-commit: formatted the staged version of $path (its working copy differs from what is staged)." >&2
+  fi
+  # Keep the working copy in the same style; ignore failures (the unstaged
+  # edits may be work in progress that doesn't parse yet).
+  if [ -f "$path" ]; then
+    "$prettier" --write --ignore-unknown --log-level silent -- "$path" >/dev/null 2>&1 || true
+  fi
+done
+
+exit "$status"

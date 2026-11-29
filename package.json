@@ -13,7 +13,8 @@
     "start:http": "MCP_TRANSPORT=http node dist/index.js",
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write --log-level warn . && prettier --write --log-level warn .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "prepare": "[ -f .githooks/install.sh ] && sh .githooks/install.sh || true"
   },
   "keywords": [],
   "author": {
