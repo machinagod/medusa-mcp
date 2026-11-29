@@ -23,39 +23,90 @@ describe("competitor-matching tools", () => {
     });
 
     it("review GETs the queue with limit/offset/competitor_id/status", async () => {
-        await tool("competitor_match_review").handler({ limit: 20, status: "fuzzy" });
-        expect(call).toHaveBeenCalledWith("get", "/admin/competitor-prices/match/review", {
-            query: { limit: 20, offset: undefined, competitor_id: undefined, status: "fuzzy" }
+        await tool("competitor_match_review").handler({
+            limit: 20,
+            status: "fuzzy"
         });
+        expect(call).toHaveBeenCalledWith(
+            "get",
+            "/admin/competitor-prices/match/review",
+            {
+                query: {
+                    limit: 20,
+                    offset: undefined,
+                    competitor_id: undefined,
+                    status: "fuzzy"
+                }
+            }
+        );
     });
 
     it("review supports the audit status (confirmed/all)", async () => {
-        await tool("competitor_match_review").handler({ status: "all", competitor_id: "c1", offset: 50 });
-        expect(call).toHaveBeenCalledWith("get", "/admin/competitor-prices/match/review", {
-            query: { limit: undefined, offset: 50, competitor_id: "c1", status: "all" }
+        await tool("competitor_match_review").handler({
+            status: "all",
+            competitor_id: "c1",
+            offset: 50
         });
+        expect(call).toHaveBeenCalledWith(
+            "get",
+            "/admin/competitor-prices/match/review",
+            {
+                query: {
+                    limit: undefined,
+                    offset: 50,
+                    competitor_id: "c1",
+                    status: "all"
+                }
+            }
+        );
     });
 
     it("resolve POSTs the full body (confirm)", async () => {
-        await tool("competitor_match_resolve").handler({ mapping_id: "m1", action: "confirm", by: "agent" });
-        expect(call).toHaveBeenCalledWith("post", "/admin/competitor-prices/match/resolve", {
-            body: { mapping_id: "m1", action: "confirm", by: "agent" }
+        await tool("competitor_match_resolve").handler({
+            mapping_id: "m1",
+            action: "confirm",
+            by: "agent"
         });
+        expect(call).toHaveBeenCalledWith(
+            "post",
+            "/admin/competitor-prices/match/resolve",
+            {
+                body: { mapping_id: "m1", action: "confirm", by: "agent" }
+            }
+        );
     });
 
     it("resolve forwards reassign with product_id", async () => {
-        await tool("competitor_match_resolve").handler({ mapping_id: "m2", action: "reassign", product_id: "p9" });
-        expect(call).toHaveBeenCalledWith("post", "/admin/competitor-prices/match/resolve", {
-            body: { mapping_id: "m2", action: "reassign", product_id: "p9" }
+        await tool("competitor_match_resolve").handler({
+            mapping_id: "m2",
+            action: "reassign",
+            product_id: "p9"
         });
+        expect(call).toHaveBeenCalledWith(
+            "post",
+            "/admin/competitor-prices/match/resolve",
+            {
+                body: { mapping_id: "m2", action: "reassign", product_id: "p9" }
+            }
+        );
     });
 
     it("catalog_items GETs the assortment-gap viewer and wraps JSON as MCP text", async () => {
         call.mockResolvedValue({ count: 2 });
-        const res: any = await tool("competitor_catalog_items").handler({ competitor_id: "c1" });
-        expect(call).toHaveBeenCalledWith("get", "/admin/competitor-prices/catalog-items", {
-            query: { limit: undefined, offset: undefined, competitor_id: "c1" }
+        const res: any = await tool("competitor_catalog_items").handler({
+            competitor_id: "c1"
         });
+        expect(call).toHaveBeenCalledWith(
+            "get",
+            "/admin/competitor-prices/catalog-items",
+            {
+                query: {
+                    limit: undefined,
+                    offset: undefined,
+                    competitor_id: "c1"
+                }
+            }
+        );
         expect(res.content[0].text).toContain('"count": 2');
     });
 });

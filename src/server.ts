@@ -38,7 +38,12 @@ export function makeServer(tools: McpTool[]): McpServer {
         // The generated tools are loosely typed (defineTool's per-tool inferred
         // handler); cast at the registration boundary, as the original index.ts did.
         /* eslint-disable @typescript-eslint/no-explicit-any -- the call wraps over several lines */
-        server.tool(tool.name, tool.description, tool.inputSchema as any, tool.handler as any);
+        server.tool(
+            tool.name,
+            tool.description,
+            tool.inputSchema as any,
+            tool.handler as any
+        );
         /* eslint-enable @typescript-eslint/no-explicit-any */
     }
     return server;

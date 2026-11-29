@@ -13,7 +13,8 @@ async function main(): Promise<void> {
     console.error("Starting Medusa Store MCP Server...");
     const tools = await buildTools();
 
-    const mode = process.env.MCP_TRANSPORT ?? (process.env.PORT ? "http" : "stdio");
+    const mode =
+        process.env.MCP_TRANSPORT ?? (process.env.PORT ? "http" : "stdio");
     if (mode === "http") {
         await startHttp(tools);
         return;
