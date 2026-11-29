@@ -6,6 +6,23 @@ on:
   pull_request:
 
 jobs:
+  format:
+    # Fast and independent: no install, just the pinned Prettier. The
+    # pre-commit hook (.githooks/) formats locally; this catches commits made
+    # without it.
+    name: Prettier (format check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - name: prettier --check
+        run: |
+          version=$(node -p "require('./package.json').devDependencies.prettier")
+          npx --yes "prettier@${version}" --check .
+
   test:
     name: Typecheck + coverage
     runs-on: ubuntu-latest
