@@ -8,46 +8,21 @@ module.exports = {
         ecmaVersion: "latest",
         sourceType: "module"
     },
-    plugins: ["file-progress", "prettier"],
-    extends: [
-        "eslint:recommended",
-        "eslint-config-prettier",
-        "google",
-        "prettier"
-    ],
+    plugins: ["file-progress"],
+    // Formatting is Prettier's job (.prettierrc, the pre-commit hook and the CI
+    // format job); "prettier" (eslint-config-prettier) comes last so it turns
+    // off the style rules of the configs before it.
+    extends: ["eslint:recommended", "google", "prettier"],
     rules: {
         "no-use-before-define": "off",
         "@typescript-eslint/explicit-function-return-type": "warn",
         "@typescript-eslint/no-use-before-define": ["error"],
         // "react/jsx-filename-extension": ["warn", { extensions: [".tsx"] }],
         "file-progress/activate": 1,
-        "prettier/prettier": [
-            "error",
-            {
-                "endOfLine": "auto",
-                "quoteProps": "consistent",
-                "printWidth": 80,
-                "editor.formatOnSave": true,
-                "proseWrap": "always",
-                "tabSize": 4,
-                "tabWidth": 4,
-                "requireConfig": false,
-                "useTabs": false,
-                "trailingComma": "none",
-                "bracketSpacing": true,
-                "jsxBracketSameLine": false,
-                "semi": true
-            },
-            {
-                usePrettierrc: true
-            }
-        ],
-        "object-curly-spacing": [2, "always"],
         "quotes": [2, "double", { avoidEscape: true }],
         "curly": [2, "all"],
         "new-cap": "off",
         "require-jsdoc": "off",
-        "semi": "error",
         "no-unused-expressions": "off",
         "camelcase": "off",
         "no-invalid-this": "off"
@@ -80,7 +55,9 @@ module.exports = {
                     }
                 ],
                 "@typescript-eslint/explicit-function-return-type": ["warn"],
-                "@typescript-eslint/no-non-null-assertion": ["off"]
+                "@typescript-eslint/no-non-null-assertion": ["off"],
+                // Formatting; Prettier owns it.
+                "@typescript-eslint/no-extra-semi": ["off"]
             }
         },
         {
