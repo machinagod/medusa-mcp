@@ -1,6 +1,6 @@
 # Official node image via AWS's Docker Hub mirror (same digest as docker.io's):
 # Railway's Docker Hub pulls get rate-limited (429), which fails the deploy.
-FROM public.ecr.aws/docker/library/node:22.22.0-alpine AS builder
+FROM public.ecr.aws/docker/library/node:22.24.0-alpine AS builder
 
 COPY . /app
 WORKDIR /app
