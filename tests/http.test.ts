@@ -1,11 +1,11 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import type { Server } from "node:http";
-import { authorized, startHttp } from "../src/http";
+import { authorized, startHttp, trustProxyFromEnv } from "../src/http";
 
 describe("authorized", () => {
-    it("is open when no token is configured", () => {
-        expect(authorized(undefined, undefined)).toBe(true);
-        expect(authorized("anything", undefined)).toBe(true);
+    it("matches nothing when no token is configured", () => {
+        expect(authorized(undefined, undefined)).toBe(false);
+        expect(authorized("Bearer undefined", undefined)).toBe(false);
     });
     it("requires the exact bearer token when configured", () => {
         expect(authorized("Bearer s3cret", "s3cret")).toBe(true);
@@ -15,9 +15,24 @@ describe("authorized", () => {
     });
 });
 
+describe("trustProxyFromEnv", () => {
+    it.each([
+        [{}, false],
+        [{ RAILWAY_PUBLIC_DOMAIN: "mcp.test" }, true],
+        [{ MCP_TRUST_PROXY: "true" }, true],
+        [{ RAILWAY_PUBLIC_DOMAIN: "x", MCP_TRUST_PROXY: "false" }, false]
+    ])("%o -> %s", (env, expected) => {
+        expect(trustProxyFromEnv(env)).toBe(expected);
+    });
+});
+
 describe("startHttp", () => {
     let srv: Server | undefined;
-    afterEach(() => srv?.close());
+    afterEach(() => {
+        srv?.close();
+        vi.unstubAllEnvs();
+        vi.restoreAllMocks();
+    });
 
     it("serves an unauthenticated health probe and gates the MCP endpoint", async () => {
         srv = await startHttp([], { port: 0, token: "tok" });
@@ -68,5 +83,36 @@ describe("startHttp", () => {
         expect(res.status).toBe(200);
         const body = (await res.json()) as any;
         expect(body.result.serverInfo.name).toContain("Medusa");
+    });
+
+    it("answers malformed JSON with 400", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => undefined);
+        srv = await startHttp([], { port: 0, token: "tok" });
+        const { port } = srv.address() as { port: number };
+        const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
+            method: "POST",
+            headers: {
+                "Authorization": "Bearer tok",
+                "Content-Type": "application/json"
+            },
+            body: "{"
+        });
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({ error: "invalid request" });
+    });
+
+    it("warns when it runs without any authentication", async () => {
+        const log = vi
+            .spyOn(console, "error")
+            .mockImplementation(() => undefined);
+        vi.stubEnv("MCP_AUTH_TOKEN", undefined);
+        vi.stubEnv("MCP_OAUTH_SECRET", undefined);
+        srv = await startHttp([], { port: 0 });
+        expect(log).toHaveBeenCalledWith(
+            expect.stringContaining("UNAUTHENTICATED")
+        );
+        const { port } = srv.address() as { port: number };
+        const res = await fetch(`http://127.0.0.1:${port}/mcp`);
+        expect(res.status).toBe(405);
     });
 });

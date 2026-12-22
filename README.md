@@ -143,6 +143,29 @@ Claude will automatically discover the new Skill on next startup.
 
 Server runs at: [http://localhost:3000](http://localhost:3000)
 
+### Signing in over HTTP
+
+With `MCP_OAUTH_SECRET` set, each person signs in with their own Medusa admin
+account (email and password, plus a two-step code if they use one) and every
+tool call runs as them. Passwords go straight to Medusa and are never stored.
+
+| Variable                | Description                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `MCP_OAUTH_SECRET`      | Turns sign-in on. At least 32 random characters (`openssl rand -hex 32`)                 |
+| `MCP_PUBLIC_URL`        | Public origin, such as `https://mcp.example.com`. Defaults to Railway's public domain    |
+| `MCP_ALLOWED_REDIRECTS` | Extra client callback URLs, comma-separated. Claude and apps on localhost already work   |
+| `MCP_AUTH_TOKEN`        | Optional shared token for automation. Acts as `MEDUSA_USERNAME`; unset it to turn it off |
+
+- People sign in again after about a day without use (when their Medusa token
+  expires), and at least every 30 days.
+- Changing `MCP_OAUTH_SECRET` signs everyone out. There is no per-person
+  sign-out: an issued token works until it expires.
+- Reusing a replaced refresh token revokes that sign-in.
+- Run a single replica: authorization codes and revocations are kept in memory.
+  A restart forgets revocations, so change `MCP_OAUTH_SECRET` if a token leaks.
+- Behind a reverse proxy other than Railway, set `MCP_TRUST_PROXY=true` so rate
+  limits see the real client address.
+
 ---
 
 ## 🧠 Architecture Diagram
