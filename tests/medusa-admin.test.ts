@@ -99,6 +99,13 @@ describe("Medusa admin access", () => {
             expect(requests[0].url.search).toBe("?q=shoe");
         });
 
+        it("sends deletes", async () => {
+            await admin.request("delete", "/admin/x/1");
+            expect(requests).toMatchObject([
+                { method: "delete", url: { pathname: "/admin/x/1" } }
+            ]);
+        });
+
         it("renews the token for generated tools too", async () => {
             valid = "token-2";
             const [tool] = admin.defineTools(
