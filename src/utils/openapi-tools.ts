@@ -130,6 +130,11 @@ function defineOperation(
                 values,
                 inQuery.map((p) => p.name)
             );
+            for (const { name, schema } of inQuery) {
+                if (name in query && takesList(schema)) {
+                    query[name] = [query[name]].flat();
+                }
+            }
             const body = pick(values, bodyNames);
             return options.send({
                 method,
@@ -147,6 +152,14 @@ function defineOperation(
             destructiveHint: method !== "get"
         }
     };
+}
+
+/**
+ * The spec offers "one or a list" for many filters, but Medusa rejects a single
+ * value for some of them (such as a product's status). A list always works.
+ */
+function takesList(schema?: OasSchema): boolean {
+    return schema?.oneOf?.some((option) => option.type === "array") ?? false;
 }
 
 function bodyFields(converter: SchemaConverter, schema: OasSchema) {

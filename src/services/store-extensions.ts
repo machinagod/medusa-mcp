@@ -22,6 +22,22 @@ const DEFAULT_LIMIT = 50;
 /** Ids go into the path, so nothing that could change the route is allowed. */
 const ID = /^[\w-]+$/;
 
+interface Paging {
+    limit?: number;
+    offset?: number;
+}
+
+/** Pages a route that has no paging of its own and returns every row. */
+function page(name: string, rows: unknown[], input: Paging) {
+    const { offset = 0, limit = DEFAULT_LIMIT } = input;
+    return {
+        count: rows.length,
+        offset,
+        limit,
+        [name]: rows.slice(offset, offset + limit)
+    };
+}
+
 const readOnly = (tool: McpTool): McpTool => ({
     ...tool,
     annotations: { readOnlyHint: true }
@@ -46,25 +62,13 @@ function competitorTools(call: BackendCall): McpTool[] {
                 limit: z.number().int().positive().max(200).optional(),
                 offset: z.number().int().nonnegative().optional()
             },
-            handler: async (input: {
-                position?: string;
-                limit?: number;
-                offset?: number;
-            }) => {
+            handler: async (input: Paging & { position?: string }) => {
                 const { gaps } = (await call(
                     "get",
                     "/admin/competitor-prices/gaps",
                     { query: { position: input.position } }
                 )) as { gaps: unknown[] };
-                // The route has no paging and returns every matched product.
-                const offset = input.offset ?? 0;
-                const limit = input.limit ?? DEFAULT_LIMIT;
-                return {
-                    count: gaps.length,
-                    offset,
-                    limit,
-                    gaps: gaps.slice(offset, offset + limit)
-                };
+                return page("gaps", gaps, input);
             }
         })),
         defineTool((z) => ({
@@ -98,7 +102,8 @@ function competitorTools(call: BackendCall): McpTool[] {
             },
             handler: (input) =>
                 call("get", "/admin/competitor-products", {
-                    query: { ...input }
+                    // Each listing carries its scraped data, so keep pages small.
+                    query: { limit: 10, ...input }
                 })
         })),
         defineTool(() => ({
@@ -108,12 +113,21 @@ function competitorTools(call: BackendCall): McpTool[] {
             inputSchema: {},
             handler: () => call("get", "/admin/competitors")
         })),
-        defineTool(() => ({
+        defineTool((z) => ({
             name: "product_watches_list",
             description:
-                "Our products that are monitored for new competitor stores.",
-            inputSchema: {},
-            handler: () => call("get", "/admin/product-watches")
+                "Our products that are monitored for new competitor stores. count is the total before paging.",
+            inputSchema: {
+                limit: z.number().int().positive().max(200).optional(),
+                offset: z.number().int().nonnegative().optional()
+            },
+            handler: async (input: Paging) => {
+                const { product_watches } = (await call(
+                    "get",
+                    "/admin/product-watches"
+                )) as { product_watches: unknown[] };
+                return page("product_watches", product_watches, input);
+            }
         }))
     ];
 }

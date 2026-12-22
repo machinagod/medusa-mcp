@@ -73,7 +73,6 @@ describe("store extension tools", () => {
 
     it.each([
         ["competitors_list", {}, "/admin/competitors"],
-        ["product_watches_list", {}, "/admin/product-watches"],
         ["customer_link_audit", {}, "/admin/recommendations/sync-audit"],
         [
             "product_attributes_get",
@@ -104,6 +103,21 @@ describe("store extension tools", () => {
         const { gaps, ...rest } = JSON.parse(result.content[0].text);
         expect(rest).toEqual({ count: 60, ...page });
         expect([gaps[0], gaps.length]).toEqual([first, length]);
+    });
+
+    it("pages product watches", async () => {
+        call.mockResolvedValue({ product_watches: [1, 2, 3] });
+        const result: any = await tool("product_watches_list").handler({
+            limit: 1,
+            offset: 1
+        });
+        expect(call.mock.calls).toEqual([["get", "/admin/product-watches"]]);
+        expect(JSON.parse(result.content[0].text)).toEqual({
+            count: 3,
+            offset: 1,
+            limit: 1,
+            product_watches: [2]
+        });
     });
 
     it("replaces attributes only with both lists given", async () => {
