@@ -6,26 +6,29 @@ import type { McpTool } from "./tools/types";
 
 /**
  * Build the full tool set once: the generated store + admin tools plus every
- * auto-discovered tool module (tools/registry). The admin service logs in once
- * here, so tool handlers reuse that token rather than re-authing per request.
- * If admin init fails we fall back to the store tools only (mirrors the old
- * index.ts behaviour).
+ * auto-discovered tool module (tools/registry). The admin login here is only an
+ * early check. If it fails, the admin tools are still registered: each call
+ * logs in on demand, so they recover once Medusa does, and until then they
+ * report the real error instead of silently going missing.
  */
 export async function buildTools(): Promise<McpTool[]> {
     const store = new MedusaStoreService();
     const admin = new MedusaAdminService();
     try {
         await admin.init();
-        const moduleTools = await loadToolModules({
-            admin,
-            store,
-            request: admin.request
-        });
-        return [...store.defineTools(), ...admin.defineTools(), ...moduleTools];
+        console.error("[mcp] Medusa admin login OK");
     } catch (error) {
-        console.error("Error initializing Medusa Admin Services:", error);
-        return [...store.defineTools()];
+        console.error(
+            "[mcp] Medusa admin login FAILED; admin tools will retry on use:",
+            error
+        );
     }
+    const moduleTools = await loadToolModules({
+        admin,
+        store,
+        request: admin.request
+    });
+    return [...store.defineTools(), ...admin.defineTools(), ...moduleTools];
 }
 
 /** A fresh McpServer with the given tools registered. */
