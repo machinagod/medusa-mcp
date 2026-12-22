@@ -8,9 +8,10 @@ export default defineConfig({
         coverage: {
             provider: "v8",
             // The units we unit-test: the discovery tool builder, the
-            // auto-discovery harness, the HTTP transport, and the admin
+            // auto-discovery harness, the HTTP transport, sign-in, and the admin
             // session, service and tool bootstrap (against a stubbed SDK).
             include: [
+                "src/auth/**",
                 "src/server.ts",
                 "src/services/admin-session.ts",
                 "src/services/competitor-discovery.ts",

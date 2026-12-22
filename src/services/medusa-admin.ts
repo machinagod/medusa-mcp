@@ -7,7 +7,8 @@ import { defineTool, InferToolHandlerInput } from "../utils/define-tools";
 import type { BackendCall } from "../tools/types";
 import { clampToolName, isApiSafePropertyKey } from "../utils/tool-name";
 import { isAdminPathAllowed } from "../utils/admin-allowlist";
-import { AdminSession } from "./admin-session";
+import { currentUser } from "../auth/request-user";
+import { AdminSession, isUnauthorized } from "./admin-session";
 
 config();
 
@@ -180,8 +181,15 @@ export default class MedusaAdminService {
         });
     };
 
-    private fetchAsAdmin(path: string, init: FetchArgs): Promise<unknown> {
-        return this.session.run((token) =>
+    /**
+     * Send a request as the signed-in person, or as the service account when
+     * there is none. A rejected person never falls back to that account.
+     */
+    private async fetchAsAdmin(
+        path: string,
+        init: FetchArgs
+    ): Promise<unknown> {
+        const send = (token: string): Promise<unknown> =>
             this.sdk.client.fetch(path, {
                 ...init,
                 headers: {
@@ -189,7 +197,18 @@ export default class MedusaAdminService {
                     "Accept": "application/json",
                     "Authorization": `Bearer ${token}`
                 }
-            })
-        );
+            });
+        const user = currentUser();
+        if (!user) return this.session.run(send);
+        try {
+            return await send(user.medusaToken);
+        } catch (error) {
+            if (isUnauthorized(error)) {
+                throw new Error(
+                    "Medusa no longer accepts your sign-in. Reconnect this MCP server to sign in again."
+                );
+            }
+            throw error;
+        }
     }
 }

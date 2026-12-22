@@ -1,103 +1,158 @@
-import {
-    createServer,
-    type IncomingMessage,
-    type ServerResponse
-} from "node:http";
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { Server } from "node:http";
+import express, { type ErrorRequestHandler, type Response } from "express";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { makeServer } from "./server";
 import type { McpTool } from "./tools/types";
+import { createSignIn, signInConfigFromEnv, type SignInConfig } from "./auth";
+import { runAsUser, type RequestUser } from "./auth/request-user";
 
 /**
- * Bearer-token gate. The HTTP endpoint proxies Medusa **admin** operations, so it
- * must not be open: when `MCP_AUTH_TOKEN` is set, every MCP request needs
- * `Authorization: Bearer <token>`. If it is unset the gate is open (local dev) —
- * callers should always set it in any deployed environment.
+ * Shared bearer token, for automation. It acts as the service account in
+ * MEDUSA_USERNAME, so people should sign in instead (see ./auth).
  */
 export function authorized(
     authHeader: string | undefined,
     token: string | undefined
 ): boolean {
-    if (!token) return true;
-    return authHeader === `Bearer ${token}`;
+    if (!token) return false;
+    return timingSafeEqual(digest(authHeader ?? ""), digest(`Bearer ${token}`));
 }
 
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
-    const chunks: Buffer[] = [];
-    for await (const chunk of req) chunks.push(chunk as Buffer);
-    const raw = Buffer.concat(chunks).toString("utf8");
-    return raw ? JSON.parse(raw) : undefined;
-}
-
-function send(res: ServerResponse, status: number, body: unknown): void {
-    res.writeHead(status, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(body));
+function digest(value: string): Buffer {
+    return createHash("sha256").update(value).digest();
 }
 
 export interface HttpOptions {
     port?: number;
     path?: string;
     token?: string;
+    signIn?: SignInConfig;
 }
+
+type Caller =
+    | { kind: "user"; user: RequestUser }
+    | { kind: "service" }
+    | { kind: "unauthorized" };
 
 /**
  * Serve the MCP over Streamable HTTP. Stateless (a fresh server + transport per
  * POST, JSON responses) — simple and horizontally scalable for a tool server.
- * `GET <path>/health` is an unauthenticated liveness probe; everything else is
- * POST-only behind the bearer gate.
+ * `GET <path>/health` is an unauthenticated liveness probe. The MCP endpoint is
+ * POST-only and accepts a signed-in person's access token or the shared token.
+ * It proxies Medusa **admin** operations, so with neither configured it is open
+ * and only fit for local development.
  */
 export async function startHttp(
     tools: McpTool[],
     opts: HttpOptions = {}
-): Promise<ReturnType<typeof createServer>> {
+): Promise<Server> {
     const port = opts.port ?? Number(process.env.PORT ?? 3000);
     const path = opts.path ?? process.env.MCP_HTTP_PATH ?? "/mcp";
     const token = opts.token ?? process.env.MCP_AUTH_TOKEN;
-    if (!token) {
+    const signInConfig = opts.signIn ?? signInConfigFromEnv();
+    const signIn = signInConfig && createSignIn(signInConfig, path);
+    if (!token && !signIn) {
         console.error(
-            "[mcp] WARNING: MCP_AUTH_TOKEN is unset — the HTTP endpoint is UNAUTHENTICATED"
+            "[mcp] WARNING: neither MCP_OAUTH_SECRET nor MCP_AUTH_TOKEN is set — the HTTP endpoint is UNAUTHENTICATED"
         );
     }
 
-    const httpServer = createServer(
-        (req: IncomingMessage, res: ServerResponse) => {
-            void (async () => {
-                const url = (req.url ?? "").split("?")[0];
-                if (req.method === "GET" && url === `${path}/health`) {
-                    return send(res, 200, { status: "ok" });
-                }
-                if (url !== path) return send(res, 404, { error: "not found" });
-                if (!authorized(req.headers.authorization, token)) {
-                    res.setHeader("WWW-Authenticate", "Bearer");
-                    return send(res, 401, { error: "unauthorized" });
-                }
-                if (req.method !== "POST") {
-                    return send(res, 405, {
-                        error: "method not allowed (stateless: POST only)"
-                    });
-                }
-                try {
-                    const body = await readJsonBody(req);
-                    const server = makeServer(tools);
-                    const transport = new StreamableHTTPServerTransport({
-                        sessionIdGenerator: undefined, // stateless
-                        enableJsonResponse: true
-                    });
-                    res.on("close", () => {
-                        void transport.close();
-                        void server.close();
-                    });
-                    await server.connect(transport);
-                    await transport.handleRequest(req, res, body);
-                } catch (err) {
-                    console.error("[mcp] request error:", err);
-                    if (!res.headersSent)
-                        send(res, 500, { error: "internal error" });
-                }
-            })();
+    async function identify(header: string | undefined): Promise<Caller> {
+        if (!token && !signIn) return { kind: "service" };
+        if (authorized(header, token)) return { kind: "service" };
+        const bearer = /^Bearer (.+)$/i.exec(header ?? "")?.[1];
+        const user = bearer && (await signIn?.authenticate(bearer));
+        return user ? { kind: "user", user } : { kind: "unauthorized" };
+    }
+
+    const app = express();
+    app.disable("x-powered-by");
+    // One proxy (Railway's edge) sits in front; rate limits need the client IP.
+    app.set("trust proxy", 1);
+
+    app.get(`${path}/health`, (_req, res) => {
+        res.json({ status: "ok" });
+    });
+    if (signIn) {
+        app.use(signIn.oauthRouter);
+        app.use("/login", signIn.loginRouter);
+    }
+
+    app.all(
+        path,
+        async (req, res, next) => {
+            const caller = await identify(req.headers.authorization);
+            if (caller.kind === "unauthorized") {
+                res.set(
+                    "WWW-Authenticate",
+                    signIn
+                        ? `Bearer error="invalid_token", resource_metadata="${signIn.metadataUrl}"`
+                        : "Bearer"
+                );
+                res.status(401).json({ error: "unauthorized" });
+                return;
+            }
+            if (req.method !== "POST") {
+                res.status(405).json({
+                    error: "method not allowed (stateless: POST only)"
+                });
+                return;
+            }
+            res.locals.caller = caller;
+            next();
+        },
+        express.json({ limit: "4mb" }),
+        async (req, res) => {
+            const caller = res.locals.caller as Caller;
+            const handle = () => handleMcp(tools, req, res);
+            await (caller.kind === "user"
+                ? runAsUser(caller.user, handle)
+                : handle());
         }
     );
 
-    await new Promise<void>((resolve) => httpServer.listen(port, resolve));
-    console.error(`Medusa MCP HTTP server listening on :${port}${path}`);
+    app.use((_req, res) => {
+        res.status(404).json({ error: "not found" });
+    });
+    app.use(onError);
+
+    const httpServer = await new Promise<Server>((resolve, reject) => {
+        const server = app.listen(port, (error?: Error) =>
+            error ? reject(error) : resolve(server)
+        );
+    });
+    console.error(
+        `Medusa MCP HTTP server listening on :${port}${path} (sign-in ${signIn ? "on" : "off"})`
+    );
     return httpServer;
 }
+
+async function handleMcp(
+    tools: McpTool[],
+    req: express.Request,
+    res: Response
+): Promise<void> {
+    const server = makeServer(tools);
+    const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined, // stateless
+        enableJsonResponse: true
+    });
+    res.on("close", () => {
+        void transport.close();
+        void server.close();
+    });
+    await server.connect(transport);
+    await transport.handleRequest(req, res, req.body);
+}
+
+const onError: ErrorRequestHandler = (error, _req, res, next) => {
+    if (res.headersSent) return next(error);
+    // Body parser errors carry the client's fault as a 4xx status.
+    const status =
+        error?.status >= 400 && error?.status < 500 ? error.status : 500;
+    if (status === 500) console.error("[mcp] request error:", error);
+    res.status(status).json({
+        error: status === 500 ? "internal error" : "invalid request"
+    });
+};

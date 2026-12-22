@@ -51,6 +51,6 @@ export class AdminSession {
     }
 }
 
-function isUnauthorized(error: unknown): boolean {
+export function isUnauthorized(error: unknown): boolean {
     return error instanceof FetchError && error.status === 401;
 }
