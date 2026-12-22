@@ -31,6 +31,7 @@ export class FakeMedusa {
     /** Answer every auth route with this status, when set. */
     authStatus: number | undefined;
     rejectAdminCalls = false;
+    challengeId = "chal_1";
     tokenSeconds = 24 * 60 * 60;
 
     install(): void {
@@ -79,7 +80,7 @@ export class FakeMedusa {
     }
 
     private signIn(body: { email: string; password: string }): Response {
-        const account = this.accounts[body.email];
+        const account = this.accounts[body.email.trim()];
         if (!account || account.password !== body.password) {
             return json(401, { message: "Invalid email or password" });
         }
@@ -93,7 +94,7 @@ export class FakeMedusa {
             return json(200, {
                 mfa_required: true,
                 mfa_challenge: {
-                    id: "chal_1",
+                    id: this.challengeId,
                     methods: ["totp", "recovery_code"]
                 },
                 token: this.token("")

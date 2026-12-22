@@ -15,6 +15,8 @@ interface MfaTransaction {
     /** Medusa's temporary token, only good for answering the challenge. */
     token: string;
     challengeId: string;
+    /** Whose password was accepted, as counted by the limits. */
+    account: string;
     methods: string[];
 }
 
@@ -91,6 +93,13 @@ export function loginRoutes(options: LoginRoutesOptions): Router {
         (_req, res) => (res.locals.opened as MfaTransaction).challengeId
     );
 
+    // Each accepted password starts a new challenge, so also count across them.
+    // Only someone with the password gets here, so this cannot lock out others.
+    const codesPerAccount = limitFailures(
+        10,
+        (_req, res) => (res.locals.opened as MfaTransaction).account
+    );
+
     router.post(
         "/password",
         opening("login"),
@@ -120,6 +129,7 @@ export function loginRoutes(options: LoginRoutesOptions): Router {
                     request,
                     token: result.token,
                     challengeId: id,
+                    account: accountOf(req),
                     methods
                 };
                 sendLoginPage(res, {
@@ -136,22 +146,33 @@ export function loginRoutes(options: LoginRoutesOptions): Router {
         }
     );
 
-    router.post("/mfa", opening("mfa"), perChallenge, async (req, res) => {
-        const transaction = field(req, "transaction");
-        const mfa = res.locals.opened as MfaTransaction;
+    router.post(
+        "/mfa",
+        opening("mfa"),
+        perChallenge,
+        codesPerAccount,
+        async (req, res) => {
+            const transaction = field(req, "transaction");
+            const mfa = res.locals.opened as MfaTransaction;
 
-        const { request, methods } = mfa;
-        const page: LoginPage = { step: "mfa", request, transaction, methods };
-        await showingErrors(res, page, async () => {
-            const token = await medusa.verifyMfa(
-                mfa.token,
-                mfa.challengeId,
-                field(req, "method"),
-                field(req, "code").trim()
-            );
-            finish(res, provider, request, token);
-        });
-    });
+            const { request, methods } = mfa;
+            const page: LoginPage = {
+                step: "mfa",
+                request,
+                transaction,
+                methods
+            };
+            await showingErrors(res, page, async () => {
+                const token = await medusa.verifyMfa(
+                    mfa.token,
+                    mfa.challengeId,
+                    field(req, "method"),
+                    field(req, "code").trim()
+                );
+                finish(res, provider, request, token);
+            });
+        }
+    );
 
     return router;
 }

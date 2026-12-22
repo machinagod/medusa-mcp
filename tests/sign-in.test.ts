@@ -390,6 +390,32 @@ describe("Medusa sign-in", () => {
             expect(statuses.sort()).toEqual([401, 401, 401, 401, 401, 429]);
         });
 
+        it("limits codes per account across new challenges", async () => {
+            await listen({ trustProxy: true });
+            const clientId = await registerId();
+            let address = 0;
+            const post = (path: string, fields: Record<string, string>) =>
+                fetch(`${base}/login/${path}`, {
+                    ...form(fields),
+                    headers: { "X-Forwarded-For": `10.0.0.${++address}` }
+                });
+            const tryCode = async (code: string) => {
+                medusa.challengeId = `chal_${address}`;
+                const html = await (await authorize(clientId)).text();
+                const page = await post("password", {
+                    transaction: transactionIn(html),
+                    email: address % 2 ? "mfa@shop.test" : " mfa@shop.test",
+                    password: "pw"
+                });
+                const transaction = transactionIn(await page.text());
+                return post("mfa", { transaction, method: "totp", code });
+            };
+            for (let i = 0; i < 10; i++) {
+                expect((await tryCode("000000")).status).toBe(401);
+            }
+            expect((await tryCode("123456")).status).toBe(429);
+        });
+
         it("asks for the second step, then signs in", async () => {
             const clientId = await registerId();
             const page = await submitPassword(clientId, "mfa@shop.test", "pw");
