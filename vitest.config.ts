@@ -17,6 +17,7 @@ export default defineConfig({
                 "src/services/competitor-discovery.ts",
                 "src/services/medusa-admin.ts",
                 "src/services/medusa-store.ts",
+                "src/services/store-extensions.ts",
                 "src/tools/**",
                 "src/utils/openapi-*.ts",
                 "src/http.ts"
