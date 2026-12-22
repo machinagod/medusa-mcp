@@ -1,3 +1,4 @@
+import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import type MedusaAdminService from "../services/medusa-admin";
 import type MedusaStoreService from "../services/medusa-store";
 
@@ -20,6 +21,8 @@ export interface McpTool {
     name: string;
     description: string;
     inputSchema: Record<string, unknown>;
+    /** Hints that let clients ask before a tool changes something. */
+    annotations?: ToolAnnotations;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- matches defineTool's generic handler signature
     handler: (input: any, extra?: any) => Promise<unknown>;
 }

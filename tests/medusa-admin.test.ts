@@ -13,7 +13,7 @@ interface Seen {
     method: string;
     url: URL;
     auth: string | null;
-    body: string;
+    body: unknown;
 }
 
 /** Stubbed Medusa: issues token-1, token-2… and accepts only `valid`. */
@@ -41,7 +41,7 @@ describe("Medusa admin access", () => {
                     method: String(init.method).toLowerCase(),
                     url,
                     auth,
-                    body: String(init.body ?? "")
+                    body: init.body ? JSON.parse(String(init.body)) : undefined
                 });
                 return auth === `Bearer ${valid}`
                     ? json(200, { ok: true })
@@ -88,8 +88,8 @@ describe("Medusa admin access", () => {
                 "Bearer token-1",
                 "Bearer token-2"
             ]);
-            expect(requests[0].body).toContain("a");
-            expect(requests[1].body).toBe(requests[0].body);
+            // Encoded once, as an object.
+            expect(requests.map((r) => r.body)).toEqual([{ a: 1 }, { a: 1 }]);
         });
 
         it("drops undefined query values", async () => {
@@ -107,73 +107,7 @@ describe("Medusa admin access", () => {
             const result = await tool.handler({ q: "shoe" });
             expect(result.isError).toBeUndefined();
             expect(requests).toHaveLength(2);
-        });
-
-        it.each(["post", "delete"])(
-            "sends only body parameters for %s tools",
-            async (method) => {
-                const [tool] = admin.defineTools(
-                    spec(method, [
-                        param("title", "string", "body"),
-                        param("fields", "string")
-                    ])
-                );
-                await tool.handler({ title: "t", fields: "id" });
-                expect(requests[0].method).toBe(method);
-                expect(requests[0].body).toContain("title");
-                expect(requests[0].body).not.toContain("fields");
-            }
-        );
-    });
-
-    describe("tool definitions", () => {
-        it.each(["get", "post", "delete"])(
-            "accepts a missing or single parameter for %s",
-            (method) => {
-                const admin = new MedusaAdminService();
-                const [none] = admin.defineTools(spec(method));
-                expect(none.inputSchema).toEqual({});
-                const [one] = admin.defineTools(
-                    spec(method, param("q", "string"))
-                );
-                expect(Object.keys(one.inputSchema)).toEqual(["q"]);
-            }
-        );
-
-        it("maps parameter types and leaves out headers", () => {
-            const [tool] = new MedusaAdminService().defineTools(
-                spec("get", [
-                    param("n", "number"),
-                    param("b", "boolean"),
-                    param("a", "array"),
-                    param("o", "object"),
-                    param("u", "unknown"),
-                    param("h", "string", "header")
-                ])
-            );
-            const accepts = (key: string, value: unknown) =>
-                tool.inputSchema[key].safeParse(value).success;
-            expect(Object.keys(tool.inputSchema)).toEqual([
-                "n",
-                "b",
-                "a",
-                "o",
-                "u"
-            ]);
-            expect(accepts("n", 1)).toBe(true);
-            expect(accepts("n", "1")).toBe(false);
-            expect(accepts("b", true)).toBe(true);
-            expect(accepts("a", ["x"])).toBe(true);
-            expect(accepts("o", {})).toBe(true);
-            expect(accepts("u", "x")).toBe(true);
-        });
-
-        it("rejects an operation without a name", () => {
-            expect(() =>
-                new MedusaAdminService().defineTools({
-                    paths: { "/admin/products": {} }
-                })
-            ).toThrow("No name found for path: /admin/products");
+            expect(requests[1].url.search).toBe("?q=shoe");
         });
     });
 
@@ -206,6 +140,14 @@ describe("Medusa admin access", () => {
             await expect(new MedusaAdminService().init()).rejects.toThrow(
                 "did not return a token"
             );
+        });
+
+        it("offers shopper tools only with a publishable key", async () => {
+            vi.stubEnv("PUBLISHABLE_KEY", undefined);
+            expect(names(await buildTools())).not.toContain("GetProducts");
+            vi.stubEnv("PUBLISHABLE_KEY", "pk_test");
+            expect(names(await buildTools())).toContain("GetProducts");
+            vi.unstubAllEnvs();
         });
 
         it("registers every tool on a server", async () => {

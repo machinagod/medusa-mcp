@@ -6,7 +6,15 @@ import {
     type OAuthClientProvider
 } from "@modelcontextprotocol/sdk/client/auth.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi
+} from "vitest";
 import { signInConfigFromEnv } from "../src/auth";
 import { Sealer } from "../src/auth/sealer";
 import { startHttp, type HttpOptions } from "../src/http";
@@ -51,6 +59,14 @@ describe("Medusa sign-in", () => {
         });
     };
 
+    // Stateless apart from the service login, and slow to build.
+    beforeAll(async () => {
+        vi.spyOn(console, "error").mockImplementation(() => undefined);
+        new FakeMedusa().install();
+        tools = await buildTools();
+        vi.unstubAllGlobals();
+    });
+
     beforeEach(async () => {
         vi.spyOn(console, "error").mockImplementation(() => undefined);
         medusa = new FakeMedusa();
@@ -61,7 +77,6 @@ describe("Medusa sign-in", () => {
         await new Promise((resolve) => probe.close(resolve));
         base = `http://localhost:${port}`;
         server = undefined;
-        tools = await buildTools();
         await listen();
     });
 
