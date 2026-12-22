@@ -42,12 +42,16 @@ export function makeServer(tools: McpTool[]): McpServer {
     for (const tool of tools) {
         // The generated tools are loosely typed (defineTool's per-tool inferred
         // handler); cast at the registration boundary, as the original index.ts did.
+        // registerTool, because server.tool() guesses what each argument is and
+        // takes empty annotations for a second input schema.
         /* eslint-disable @typescript-eslint/no-explicit-any -- the call wraps over several lines */
-        server.tool(
+        server.registerTool(
             tool.name,
-            tool.description,
-            tool.inputSchema as any,
-            tool.annotations ?? {},
+            {
+                description: tool.description,
+                inputSchema: tool.inputSchema as any,
+                annotations: tool.annotations
+            },
             tool.handler as any
         );
         /* eslint-enable @typescript-eslint/no-explicit-any */

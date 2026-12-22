@@ -51,6 +51,13 @@ describe("defineOpenApiTools", () => {
                             type: "object",
                             properties: { $gte: { type: "string" } }
                         }),
+                        param("status", "query", {
+                            type: undefined,
+                            oneOf: [
+                                { type: "string" },
+                                { type: "array", items: { type: "string" } }
+                            ]
+                        }),
                         param("$and", "query"),
                         param("x-key", "header")
                     ]
@@ -164,9 +171,17 @@ describe("defineOpenApiTools", () => {
         });
     });
 
+    it.each(["draft", ["draft"]])(
+        "sends %j as a list when a filter takes one",
+        async (status) => {
+            await tool("GetPart").handler({ ...ids, status });
+            expect(send.mock.calls[0][0].query).toEqual({ status: ["draft"] });
+        }
+    );
+
     it("hides headers and names the API does not allow", () => {
         expect(Object.keys(tool("GetPart").inputSchema).sort()).toEqual(
-            ["created_at", "fields", "id", "ids", "part"].sort()
+            ["created_at", "fields", "id", "ids", "part", "status"].sort()
         );
     });
 
