@@ -16,7 +16,9 @@ export default defineConfig({
                 "src/services/admin-session.ts",
                 "src/services/competitor-discovery.ts",
                 "src/services/medusa-admin.ts",
+                "src/services/medusa-store.ts",
                 "src/tools/**",
+                "src/utils/openapi-*.ts",
                 "src/http.ts"
             ],
             reporter: ["text", "lcov"],

@@ -28,7 +28,9 @@ export async function buildTools(): Promise<McpTool[]> {
         store,
         request: admin.request
     });
-    return [...store.defineTools(), ...admin.defineTools(), ...moduleTools];
+    // Medusa refuses Store API requests that have no publishable key.
+    const storeTools = process.env.PUBLISHABLE_KEY ? store.defineTools() : [];
+    return [...storeTools, ...admin.defineTools(), ...moduleTools];
 }
 
 /** A fresh McpServer with the given tools registered. */
@@ -45,6 +47,7 @@ export function makeServer(tools: McpTool[]): McpServer {
             tool.name,
             tool.description,
             tool.inputSchema as any,
+            tool.annotations ?? {},
             tool.handler as any
         );
         /* eslint-enable @typescript-eslint/no-explicit-any */

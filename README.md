@@ -134,12 +134,12 @@ Claude will automatically discover the new Skill on next startup.
 
 ## 🌍 Environment Variables
 
-| Variable             | Description                       |
-| -------------------- | --------------------------------- |
-| `MEDUSA_BACKEND_URL` | Your Medusa backend URL           |
-| `PUBLISHABLE_KEY`    | Your Medusa publishable API key   |
-| `MEDUSA_USERNAME`    | Medusa admin username (for admin) |
-| `MEDUSA_PASSWORD`    | Medusa admin password (for admin) |
+| Variable             | Description                                                             |
+| -------------------- | ----------------------------------------------------------------------- |
+| `MEDUSA_BACKEND_URL` | Your Medusa backend URL                                                 |
+| `PUBLISHABLE_KEY`    | Your Medusa publishable API key. Turns on the shopper (Store API) tools |
+| `MEDUSA_USERNAME`    | Medusa admin username (for admin)                                       |
+| `MEDUSA_PASSWORD`    | Medusa admin password (for admin)                                       |
 
 Server runs at: [http://localhost:3000](http://localhost:3000)
 
