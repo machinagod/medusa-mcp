@@ -143,7 +143,8 @@ function defineOperation(
         ...tool,
         annotations: {
             readOnlyHint: method === "get",
-            destructiveHint: method === "delete"
+            // POST also cancels, archives and batch-deletes.
+            destructiveHint: method !== "get"
         }
     };
 }

@@ -139,10 +139,10 @@ describe("defineOpenApiTools", () => {
             ])
         ).toEqual([
             ["GetPart", true, false],
-            ["PostPart", false, false],
+            ["PostPart", false, true],
             ["DeletePart", false, true],
-            ["PostFree", false, false],
-            ["PostAction", false, false]
+            ["PostFree", false, true],
+            ["PostAction", false, true]
         ]);
     });
 
