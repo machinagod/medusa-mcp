@@ -9,7 +9,8 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { signInConfigFromEnv } from "../src/auth";
 import { Sealer } from "../src/auth/sealer";
-import { startHttp } from "../src/http";
+import { startHttp, type HttpOptions } from "../src/http";
+import type { McpTool } from "../src/tools/types";
 import { buildTools } from "../src/server";
 import { FakeMedusa, MEDUSA_URL } from "./support/fake-medusa";
 
@@ -26,8 +27,29 @@ const form = (fields: Record<string, string>): RequestInit => ({
 
 describe("Medusa sign-in", () => {
     let medusa: FakeMedusa;
-    let server: Server;
+    let server: Server | undefined;
+    let tools: McpTool[];
     let base: string;
+
+    const close = async () => {
+        server?.closeAllConnections();
+        await new Promise((resolve) => server?.close(resolve) ?? resolve(0));
+    };
+
+    /** (Re)start the server on the reserved address. */
+    const listen = async (options: HttpOptions = {}) => {
+        await close();
+        server = await startHttp(tools, {
+            port: Number(new URL(base).port),
+            token: "shared-token",
+            signIn: {
+                publicUrl: base,
+                secret: SECRET,
+                medusaUrl: MEDUSA_URL
+            },
+            ...options
+        });
+    };
 
     beforeEach(async () => {
         vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -38,21 +60,14 @@ describe("Medusa sign-in", () => {
         const { port } = probe.address() as { port: number };
         await new Promise((resolve) => probe.close(resolve));
         base = `http://localhost:${port}`;
-        server = await startHttp(await buildTools(), {
-            port,
-            token: "shared-token",
-            signIn: {
-                publicUrl: base,
-                secret: SECRET,
-                medusaUrl: MEDUSA_URL
-            }
-        });
+        server = undefined;
+        tools = await buildTools();
+        await listen();
     });
 
     afterEach(async () => {
         vi.useRealTimers();
-        server.closeAllConnections();
-        await new Promise((resolve) => server.close(resolve));
+        await close();
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
     });
@@ -309,14 +324,70 @@ describe("Medusa sign-in", () => {
             expect(statuses.filter((s) => s === 429)).toHaveLength(1);
         });
 
-        it.each([
-            ["account", "password", { email: "Ana@shop.test" }, 10],
-            ["two-step challenge", "mfa", { transaction: "same" }, 5]
-        ])("limits attempts per %s", async (_name, path, fields, limit) => {
-            const statuses = await statusesOf(limit + 1, () =>
-                fetch(`${base}/login/${path}`, form(fields))
+        it("limits wrong passwords per account and address", async () => {
+            const html = await (await authorize(await registerId())).text();
+            const attempt = (password: string) =>
+                fetch(
+                    `${base}/login/password`,
+                    form({
+                        transaction: transactionIn(html),
+                        email: "ana@shop.test",
+                        password
+                    })
+                );
+            // Neither a good sign-in nor a request without a page counts.
+            expect((await attempt("pw-ana")).status).toBe(303);
+            await fetch(
+                `${base}/login/password`,
+                form({ email: "ana@shop.test" })
             );
-            expect(statuses.filter((s) => s === 429)).toHaveLength(1);
+            const statuses = await statusesOf(10, () => attempt("wrong"));
+            expect(new Set(statuses)).toEqual(new Set([401]));
+            expect((await attempt("pw-ana")).status).toBe(429);
+        });
+
+        it("slows guessing from many addresses without a quick lockout", async () => {
+            await listen({ trustProxy: true });
+            const html = await (await authorize(await registerId())).text();
+            const attempt = (i: number, password: string) =>
+                fetch(`${base}/login/password`, {
+                    ...form({
+                        transaction: transactionIn(html),
+                        email: "ana@shop.test",
+                        password
+                    }),
+                    headers: { "X-Forwarded-For": `10.0.0.${i}` }
+                });
+            await statusesOf(99, (i) => attempt(i, "wrong"));
+            expect((await attempt(200, "pw-ana")).status).toBe(303);
+            await attempt(201, "wrong");
+            expect((await attempt(202, "pw-ana")).status).toBe(429);
+        });
+
+        it("limits codes per challenge, however the form is encoded", async () => {
+            const page = await submitPassword(
+                await registerId(),
+                "mfa@shop.test",
+                "pw"
+            );
+            const transaction = transactionIn(await page.text());
+            // The last base64url character has spare bits, so these variants
+            // all decode to the same sealed value.
+            const alphabet =
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+            const last = alphabet.indexOf(transaction.slice(-1));
+            const statuses = await statusesOf(6, (i) =>
+                fetch(
+                    `${base}/login/mfa`,
+                    form({
+                        transaction:
+                            transaction.slice(0, -1) + alphabet[last + i],
+                        method: "totp",
+                        code: "000000"
+                    })
+                )
+            );
+            expect(statuses.sort()).toEqual([401, 401, 401, 401, 401, 429]);
         });
 
         it("asks for the second step, then signs in", async () => {
@@ -446,6 +517,21 @@ describe("Medusa sign-in", () => {
             const latest = await refresh(clientId, renewed.refresh_token);
             expect(latest.status).toBe(400);
             expect((await callTool(renewed.access_token)).status).toBe(401);
+        });
+
+        it("notices a reused token even while Medusa is failing", async () => {
+            const { clientId, tokens } = await signIn(
+                "ana@shop.test",
+                "pw-ana"
+            );
+            const old = tokens.refresh_token;
+            const renewed = await (await refresh(clientId, old)).json();
+            vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+            medusa.authStatus = 503;
+            expect((await refresh(clientId, old)).status).toBe(400);
+            medusa.authStatus = undefined;
+            const latest = await refresh(clientId, renewed.refresh_token);
+            expect(latest.status).toBe(400);
         });
 
         it("keeps parallel refreshes of one token signed in", async () => {

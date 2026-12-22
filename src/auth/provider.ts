@@ -199,11 +199,12 @@ export class MedusaOAuthProvider implements OAuthServerProvider {
             "refresh",
             refreshToken
         );
-        if (
-            !session ||
-            session.clientHash !== hash(client.client_id) ||
-            this.families.isRevoked(session.familyId)
-        ) {
+        if (!session || session.clientHash !== hash(client.client_id)) {
+            throw new InvalidGrantError("Sign in again");
+        }
+        // Before asking Medusa, so that its errors cannot hide a reused token.
+        if (!this.families.accept(session.familyId, session.tokenId)) {
+            console.error("[mcp] refresh token refused: reused or revoked");
             throw new InvalidGrantError("Sign in again");
         }
         try {
@@ -215,8 +216,8 @@ export class MedusaOAuthProvider implements OAuthServerProvider {
                 session.tokenId,
                 (session.signedInAt + SESSION_SECONDS) * 1000
             );
+            // Revoked while Medusa was answering.
             if (!tokenId) {
-                console.error("[mcp] refresh token reused; session revoked");
                 throw new InvalidGrantError("Sign in again");
             }
             return await this.issueTokens({

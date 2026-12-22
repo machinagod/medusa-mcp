@@ -1,5 +1,10 @@
-import express, { Router, type Request, type Response } from "express";
-import { rateLimit } from "express-rate-limit";
+import express, {
+    Router,
+    type Request,
+    type RequestHandler,
+    type Response
+} from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { sendExpiredPage, sendLoginPage, type LoginPage } from "./login-page";
 import { MedusaAuthError, type MedusaAuth } from "./medusa-auth";
 import type { LoginRequest, MedusaOAuthProvider } from "./provider";
@@ -17,17 +22,24 @@ const MFA_SECONDS = 5 * 60;
 const LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const LIMIT_MESSAGE = "Too many sign-in attempts. Try again in 15 minutes.";
 
-/** Limits guesses against one target, however many addresses they come from. */
-function limitPer(key: (req: Request) => string, limit: number) {
+/** Limits failed guesses at one target. Successful sign-ins do not count. */
+function limitFailures(
+    limit: number,
+    key: (req: Request, res: Response) => string
+): RequestHandler {
     return rateLimit({
         windowMs: LIMIT_WINDOW_MS,
         limit,
         standardHeaders: true,
         legacyHeaders: false,
         message: LIMIT_MESSAGE,
+        skipSuccessfulRequests: true,
         keyGenerator: key
     });
 }
+
+const accountOf = (req: Request): string =>
+    field(req, "email").trim().toLowerCase();
 
 export interface LoginRoutesOptions {
     sealer: Sealer;
@@ -50,54 +62,83 @@ export function loginRoutes(options: LoginRoutesOptions): Router {
         express.urlencoded({ extended: false })
     );
 
-    const perAccount = limitPer(
-        (req) => field(req, "email").trim().toLowerCase(),
-        10
-    );
-    // The sealed transaction is unique to one challenge.
-    const perChallenge = limitPer((req) => field(req, "transaction"), 5);
-
-    router.post("/password", perAccount, async (req, res) => {
-        const transaction = field(req, "transaction");
-        const email = field(req, "email");
-        const request = await sealer.open<LoginRequest>("login", transaction);
-        if (!request) return sendExpiredPage(res);
-
-        const page: LoginPage = {
-            step: "password",
-            request,
-            transaction,
-            email
+    /**
+     * Opens the page's sealed state before anything is counted, so that limits
+     * use its verified content and requests without a real page cost nobody an
+     * attempt.
+     */
+    const opening =
+        (purpose: "login" | "mfa"): RequestHandler =>
+        async (req, res, next) => {
+            const opened = await sealer.open(
+                purpose,
+                field(req, "transaction")
+            );
+            if (!opened) return sendExpiredPage(res);
+            res.locals.opened = opened;
+            next();
         };
-        await showingErrors(res, page, async () => {
-            const result = await medusa.signIn(email, field(req, "password"));
-            if (result.status === "signed-in") {
-                return finish(res, provider, request, result.token);
-            }
-            const { id, methods } = result.challenge;
-            const next: MfaTransaction = {
-                request,
-                token: result.token,
-                challengeId: id,
-                methods
-            };
-            sendLoginPage(res, {
-                step: "mfa",
-                request,
-                methods,
-                transaction: await sealer.seal(
-                    "mfa",
-                    { ...next },
-                    Math.floor(Date.now() / 1000) + MFA_SECONDS
-                )
-            });
-        });
-    });
 
-    router.post("/mfa", perChallenge, async (req, res) => {
+    // The tight limit includes the address, so a stranger cannot lock someone
+    // out. The wide one slows guessing spread over many addresses.
+    const perAccountAndAddress = limitFailures(
+        10,
+        (req) => `${ipKeyGenerator(req.ip ?? "")} ${accountOf(req)}`
+    );
+    const perAccount = limitFailures(100, accountOf);
+    const perChallenge = limitFailures(
+        5,
+        (_req, res) => (res.locals.opened as MfaTransaction).challengeId
+    );
+
+    router.post(
+        "/password",
+        opening("login"),
+        perAccountAndAddress,
+        perAccount,
+        async (req, res) => {
+            const transaction = field(req, "transaction");
+            const email = field(req, "email");
+            const request = res.locals.opened as LoginRequest;
+
+            const page: LoginPage = {
+                step: "password",
+                request,
+                transaction,
+                email
+            };
+            await showingErrors(res, page, async () => {
+                const result = await medusa.signIn(
+                    email,
+                    field(req, "password")
+                );
+                if (result.status === "signed-in") {
+                    return finish(res, provider, request, result.token);
+                }
+                const { id, methods } = result.challenge;
+                const next: MfaTransaction = {
+                    request,
+                    token: result.token,
+                    challengeId: id,
+                    methods
+                };
+                sendLoginPage(res, {
+                    step: "mfa",
+                    request,
+                    methods,
+                    transaction: await sealer.seal(
+                        "mfa",
+                        { ...next },
+                        Math.floor(Date.now() / 1000) + MFA_SECONDS
+                    )
+                });
+            });
+        }
+    );
+
+    router.post("/mfa", opening("mfa"), perChallenge, async (req, res) => {
         const transaction = field(req, "transaction");
-        const mfa = await sealer.open<MfaTransaction>("mfa", transaction);
-        if (!mfa) return sendExpiredPage(res);
+        const mfa = res.locals.opened as MfaTransaction;
 
         const { request, methods } = mfa;
         const page: LoginPage = { step: "mfa", request, transaction, methods };

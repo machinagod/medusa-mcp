@@ -26,27 +26,35 @@ export class SessionFamilies {
     }
 
     /**
-     * Swap a presented token for the next one: returns the new token id, or
-     * undefined when the presented token was reused. The last replaced token is
-     * accepted for a minute, and leads to the same successor, so that retries
-     * and parallel refreshes do not sign anyone out.
+     * Whether a presented token may still be refreshed. A reused one revokes
+     * its family. The last replaced token stays valid for a minute, so that
+     * retries and parallel refreshes do not sign anyone out.
+     */
+    accept(familyId: string, tokenId: string): boolean {
+        this.dropExpired();
+        const family = this.families.get(familyId);
+        if (!family) return true;
+        if (family.revoked) return false;
+        if (family.currentId === tokenId) return true;
+        const isRetry =
+            family.previousId === tokenId &&
+            Date.now() - family.rotatedAtMs <= GRACE_MS;
+        if (!isRetry) family.revoked = true;
+        return isRetry;
+    }
+
+    /**
+     * Replace a presented token: returns the id of its successor, or undefined
+     * if it is not acceptable. A retry gets the successor it already has.
      */
     rotate(
         familyId: string,
         tokenId: string,
         expiresAtMs: number
     ): string | undefined {
-        this.dropExpired();
+        if (!this.accept(familyId, tokenId)) return undefined;
         const family = this.families.get(familyId);
-        if (family?.revoked) return undefined;
-        if (family && family.currentId !== tokenId) {
-            const isRetry =
-                family.previousId === tokenId &&
-                Date.now() - family.rotatedAtMs <= GRACE_MS;
-            if (isRetry) return family.currentId;
-            family.revoked = true;
-            return undefined;
-        }
+        if (family && family.currentId !== tokenId) return family.currentId;
         const currentId = randomUUID();
         this.families.set(familyId, {
             currentId,
