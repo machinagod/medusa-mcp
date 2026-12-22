@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Response } from "express";
 import type { OAuthRegisteredClientsStore } from "@modelcontextprotocol/sdk/server/auth/clients.js";
 import {
@@ -19,6 +19,7 @@ import type {
 import { sendLoginPage } from "./login-page";
 import { MedusaAuth, MedusaAuthError, tokenExpiry } from "./medusa-auth";
 import type { Sealer } from "./sealer";
+import { SessionFamilies } from "./session-families";
 
 const ACCESS_TOKEN_SECONDS = 60 * 60;
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
@@ -41,6 +42,10 @@ interface Session {
     medusaToken: string;
     /** When the person last typed their password, in epoch seconds. */
     signedInAt: number;
+    /** Shared by every token that descends from one sign-in. */
+    familyId: string;
+    /** Identifies the refresh token within its family. */
+    tokenId: string;
 }
 
 interface PendingCode extends Session {
@@ -67,6 +72,7 @@ export interface ProviderOptions {
  */
 export class MedusaOAuthProvider implements OAuthServerProvider {
     private readonly codes = new Map<string, PendingCode>();
+    private readonly families = new SessionFamilies();
 
     constructor(private readonly options: ProviderOptions) {}
 
@@ -145,6 +151,8 @@ export class MedusaOAuthProvider implements OAuthServerProvider {
             clientHash: request.clientHash,
             medusaToken,
             signedInAt: now(),
+            familyId: randomUUID(),
+            tokenId: randomUUID(),
             codeChallenge: request.codeChallenge,
             redirectUri: request.redirectUri,
             expiresAtMs: Date.now() + CODE_MILLISECONDS
@@ -191,14 +199,31 @@ export class MedusaOAuthProvider implements OAuthServerProvider {
             "refresh",
             refreshToken
         );
-        if (!session || session.clientHash !== hash(client.client_id)) {
+        if (
+            !session ||
+            session.clientHash !== hash(client.client_id) ||
+            this.families.isRevoked(session.familyId)
+        ) {
             throw new InvalidGrantError("Sign in again");
         }
         try {
             const medusaToken = await this.options.medusa.refresh(
                 session.medusaToken
             );
-            return await this.issueTokens({ ...session, medusaToken });
+            const tokenId = this.families.rotate(
+                session.familyId,
+                session.tokenId,
+                (session.signedInAt + SESSION_SECONDS) * 1000
+            );
+            if (!tokenId) {
+                console.error("[mcp] refresh token reused; session revoked");
+                throw new InvalidGrantError("Sign in again");
+            }
+            return await this.issueTokens({
+                ...session,
+                medusaToken,
+                tokenId
+            });
         } catch (error) {
             // Only a refusal ends the session; an outage must not.
             if (error instanceof MedusaAuthError) {
@@ -212,7 +237,7 @@ export class MedusaOAuthProvider implements OAuthServerProvider {
         const session = await this.options.sealer.open<
             Session & { exp: number }
         >("access", token);
-        if (!session) {
+        if (!session || this.families.isRevoked(session.familyId)) {
             throw new InvalidTokenError("Invalid or expired access token");
         }
         return {
@@ -225,8 +250,15 @@ export class MedusaOAuthProvider implements OAuthServerProvider {
     }
 
     private async issueTokens(session: Session): Promise<OAuthTokens> {
-        const { clientHash, medusaToken, signedInAt } = session;
-        const data = { clientHash, medusaToken, signedInAt };
+        const { clientHash, medusaToken, signedInAt, familyId, tokenId } =
+            session;
+        const data = {
+            clientHash,
+            medusaToken,
+            signedInAt,
+            familyId,
+            tokenId
+        };
         const sessionEnd = Math.min(
             tokenExpiry(medusaToken),
             signedInAt + SESSION_SECONDS

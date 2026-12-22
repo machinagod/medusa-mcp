@@ -160,7 +160,11 @@ tool call runs as them. Passwords go straight to Medusa and are never stored.
   expires), and at least every 30 days.
 - Changing `MCP_OAUTH_SECRET` signs everyone out. There is no per-person
   sign-out: an issued token works until it expires.
-- Run a single replica: authorization codes are kept in memory for a minute.
+- Reusing a replaced refresh token revokes that sign-in.
+- Run a single replica: authorization codes and revocations are kept in memory.
+  A restart forgets revocations, so change `MCP_OAUTH_SECRET` if a token leaks.
+- Behind a reverse proxy other than Railway, set `MCP_TRUST_PROXY=true` so rate
+  limits see the real client address.
 
 ---
 

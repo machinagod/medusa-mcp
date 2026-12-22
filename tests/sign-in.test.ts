@@ -291,11 +291,31 @@ describe("Medusa sign-in", () => {
             expect(await res.text()).toContain("Could not reach Medusa");
         });
 
-        it("limits password attempts", async () => {
-            const attempts = Array.from({ length: 21 }, () =>
-                fetch(`${base}/login/password`, form({}))
+        const statusesOf = async (
+            count: number,
+            send: (attempt: number) => Promise<Response>
+        ) => {
+            const attempts = Array.from({ length: count }, (_, i) => send(i));
+            return (await Promise.all(attempts)).map((res) => res.status);
+        };
+
+        it("limits attempts per address, ignoring forged ones", async () => {
+            const statuses = await statusesOf(21, (i) =>
+                fetch(`${base}/login/password`, {
+                    ...form({ email: `user${i}@shop.test` }),
+                    headers: { "X-Forwarded-For": `10.0.0.${i}` }
+                })
             );
-            const statuses = (await Promise.all(attempts)).map((r) => r.status);
+            expect(statuses.filter((s) => s === 429)).toHaveLength(1);
+        });
+
+        it.each([
+            ["account", "password", { email: "Ana@shop.test" }, 10],
+            ["two-step challenge", "mfa", { transaction: "same" }, 5]
+        ])("limits attempts per %s", async (_name, path, fields, limit) => {
+            const statuses = await statusesOf(limit + 1, () =>
+                fetch(`${base}/login/${path}`, form(fields))
+            );
             expect(statuses.filter((s) => s === 429)).toHaveLength(1);
         });
 
@@ -409,6 +429,40 @@ describe("Medusa sign-in", () => {
             expect((await refresh(clientId, tokens.access_token)).status).toBe(
                 400
             );
+        });
+
+        it("revokes the sign-in when an old refresh token returns", async () => {
+            const { clientId, tokens } = await signIn(
+                "ana@shop.test",
+                "pw-ana"
+            );
+            const old = tokens.refresh_token;
+            const renewed = await (await refresh(clientId, old)).json();
+            // A retry shortly after is not an attack.
+            expect((await refresh(clientId, old)).status).toBe(200);
+
+            vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+            expect((await refresh(clientId, old)).status).toBe(400);
+            const latest = await refresh(clientId, renewed.refresh_token);
+            expect(latest.status).toBe(400);
+            expect((await callTool(renewed.access_token)).status).toBe(401);
+        });
+
+        it("keeps parallel refreshes of one token signed in", async () => {
+            const { clientId, tokens } = await signIn(
+                "ana@shop.test",
+                "pw-ana"
+            );
+            const responses = await Promise.all(
+                [1, 2].map(() => refresh(clientId, tokens.refresh_token))
+            );
+            const pairs = await Promise.all(responses.map((r) => r.json()));
+            vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 30_000 });
+            for (const { refresh_token } of pairs) {
+                expect((await refresh(clientId, refresh_token)).status).toBe(
+                    200
+                );
+            }
         });
 
         it("ends the session on refusal but not on an outage", async () => {

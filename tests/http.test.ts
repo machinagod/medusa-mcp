@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import type { Server } from "node:http";
-import { authorized, startHttp } from "../src/http";
+import { authorized, startHttp, trustProxyFromEnv } from "../src/http";
 
 describe("authorized", () => {
     it("matches nothing when no token is configured", () => {
@@ -12,6 +12,17 @@ describe("authorized", () => {
         expect(authorized("Bearer wrong", "s3cret")).toBe(false);
         expect(authorized(undefined, "s3cret")).toBe(false);
         expect(authorized("s3cret", "s3cret")).toBe(false); // missing the "Bearer " prefix
+    });
+});
+
+describe("trustProxyFromEnv", () => {
+    it.each([
+        [{}, false],
+        [{ RAILWAY_PUBLIC_DOMAIN: "mcp.test" }, true],
+        [{ MCP_TRUST_PROXY: "true" }, true],
+        [{ RAILWAY_PUBLIC_DOMAIN: "x", MCP_TRUST_PROXY: "false" }, false]
+    ])("%o -> %s", (env, expected) => {
+        expect(trustProxyFromEnv(env)).toBe(expected);
     });
 });
 

@@ -28,6 +28,17 @@ export interface HttpOptions {
     path?: string;
     token?: string;
     signIn?: SignInConfig;
+    /** Whether one reverse proxy sets X-Forwarded-For. */
+    trustProxy?: boolean;
+}
+
+/** On behind Railway's edge; set MCP_TRUST_PROXY=true behind another proxy. */
+export function trustProxyFromEnv(
+    env: NodeJS.ProcessEnv = process.env
+): boolean {
+    return env.MCP_TRUST_PROXY !== undefined
+        ? env.MCP_TRUST_PROXY === "true"
+        : Boolean(env.RAILWAY_PUBLIC_DOMAIN);
 }
 
 type Caller =
@@ -51,6 +62,7 @@ export async function startHttp(
     const path = opts.path ?? process.env.MCP_HTTP_PATH ?? "/mcp";
     const token = opts.token ?? process.env.MCP_AUTH_TOKEN;
     const signInConfig = opts.signIn ?? signInConfigFromEnv();
+    const trustProxy = opts.trustProxy ?? trustProxyFromEnv();
     const signIn = signInConfig && createSignIn(signInConfig, path);
     if (!token && !signIn) {
         console.error(
@@ -68,8 +80,9 @@ export async function startHttp(
 
     const app = express();
     app.disable("x-powered-by");
-    // One proxy (Railway's edge) sits in front; rate limits need the client IP.
-    app.set("trust proxy", 1);
+    // Rate limits need the client IP. Without a proxy in front, clients could
+    // forge the header, so it only counts when one is known to be there.
+    app.set("trust proxy", trustProxy ? 1 : false);
 
     app.get(`${path}/health`, (_req, res) => {
         res.json({ status: "ok" });

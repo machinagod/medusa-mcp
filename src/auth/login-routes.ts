@@ -14,6 +14,20 @@ interface MfaTransaction {
 }
 
 const MFA_SECONDS = 5 * 60;
+const LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const LIMIT_MESSAGE = "Too many sign-in attempts. Try again in 15 minutes.";
+
+/** Limits guesses against one target, however many addresses they come from. */
+function limitPer(key: (req: Request) => string, limit: number) {
+    return rateLimit({
+        windowMs: LIMIT_WINDOW_MS,
+        limit,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: LIMIT_MESSAGE,
+        keyGenerator: key
+    });
+}
 
 export interface LoginRoutesOptions {
     sealer: Sealer;
@@ -27,16 +41,23 @@ export function loginRoutes(options: LoginRoutesOptions): Router {
     const router = Router();
     router.use(
         rateLimit({
-            windowMs: 15 * 60 * 1000,
+            windowMs: LIMIT_WINDOW_MS,
             limit: 20,
             standardHeaders: true,
             legacyHeaders: false,
-            message: "Too many sign-in attempts. Try again in 15 minutes."
+            message: LIMIT_MESSAGE
         }),
         express.urlencoded({ extended: false })
     );
 
-    router.post("/password", async (req, res) => {
+    const perAccount = limitPer(
+        (req) => field(req, "email").trim().toLowerCase(),
+        10
+    );
+    // The sealed transaction is unique to one challenge.
+    const perChallenge = limitPer((req) => field(req, "transaction"), 5);
+
+    router.post("/password", perAccount, async (req, res) => {
         const transaction = field(req, "transaction");
         const email = field(req, "email");
         const request = await sealer.open<LoginRequest>("login", transaction);
@@ -73,7 +94,7 @@ export function loginRoutes(options: LoginRoutesOptions): Router {
         });
     });
 
-    router.post("/mfa", async (req, res) => {
+    router.post("/mfa", perChallenge, async (req, res) => {
         const transaction = field(req, "transaction");
         const mfa = await sealer.open<MfaTransaction>("mfa", transaction);
         if (!mfa) return sendExpiredPage(res);
