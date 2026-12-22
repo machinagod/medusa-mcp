@@ -1,4 +1,4 @@
-import Medusa from "@medusajs/js-sdk";
+import Medusa, { type FetchArgs } from "@medusajs/js-sdk";
 import { config } from "dotenv";
 import { z, ZodTypeAny } from "zod";
 import adminJson from "../oas/admin.oas.json";
@@ -7,6 +7,7 @@ import { defineTool, InferToolHandlerInput } from "../utils/define-tools";
 import type { BackendCall } from "../tools/types";
 import { clampToolName, isApiSafePropertyKey } from "../utils/tool-name";
 import { isAdminPathAllowed } from "../utils/admin-allowlist";
+import { AdminSession } from "./admin-session";
 
 config();
 
@@ -18,7 +19,8 @@ const MEDUSA_PASSWORD = process.env.MEDUSA_PASSWORD ?? "medusa_pass";
 
 export default class MedusaAdminService {
     sdk: Medusa;
-    adminToken = "";
+    private readonly session = new AdminSession(() => this.login());
+
     constructor() {
         this.sdk = new Medusa({
             baseUrl: MEDUSA_BACKEND_URL,
@@ -30,12 +32,20 @@ export default class MedusaAdminService {
         });
     }
 
+    /** Log in eagerly, so bad credentials show up in the startup logs. */
     async init(): Promise<void> {
+        await this.session.renew();
+    }
+
+    private async login(): Promise<string> {
         const res = await this.sdk.auth.login("user", "emailpass", {
             email: MEDUSA_USERNAME,
             password: MEDUSA_PASSWORD
         });
-        this.adminToken = res.toString();
+        if (typeof res !== "string") {
+            throw new Error("Medusa admin login did not return a token");
+        }
+        return res;
     }
 
     wrapPath(refPath: string, refFunction: SdkRequestType) {
@@ -134,29 +144,12 @@ export default class MedusaAdminService {
                         },
                         {} as Record<string, any>
                     );
-                    if (method === "get") {
-                        const response = await this.sdk.client.fetch(refPath, {
-                            method: method,
-                            headers: {
-                                "Content-Type": "application/json",
-                                "Accept": "application/json",
-                                "Authorization": `Bearer ${this.adminToken}`
-                            },
-                            query
-                        });
-                        return response;
-                    } else {
-                        const response = await this.sdk.client.fetch(refPath, {
-                            method: method,
-                            headers: {
-                                "Content-Type": "application/json",
-                                "Accept": "application/json",
-                                "Authorization": `Bearer ${this.adminToken}`
-                            },
-                            body: JSON.stringify(body)
-                        });
-                        return response;
-                    }
+                    return this.fetchAsAdmin(
+                        refPath,
+                        method === "get"
+                            ? { method, query }
+                            : { method, body: JSON.stringify(body) }
+                    );
                 }
             };
         });
@@ -180,15 +173,23 @@ export default class MedusaAdminService {
                   Object.entries(opts.query).filter(([, v]) => v !== undefined)
               )
             : undefined;
-        return this.sdk.client.fetch(path, {
+        return this.fetchAsAdmin(path, {
             method,
-            headers: {
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "Authorization": `Bearer ${this.adminToken}`
-            },
             ...(query ? { query } : {}),
             ...(opts.body ? { body: JSON.stringify(opts.body) } : {})
         });
     };
+
+    private fetchAsAdmin(path: string, init: FetchArgs): Promise<unknown> {
+        return this.session.run((token) =>
+            this.sdk.client.fetch(path, {
+                ...init,
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "Authorization": `Bearer ${token}`
+                }
+            })
+        );
+    }
 }

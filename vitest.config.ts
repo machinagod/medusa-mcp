@@ -8,11 +8,13 @@ export default defineConfig({
         coverage: {
             provider: "v8",
             // The units we unit-test: the discovery tool builder, the
-            // auto-discovery harness, and the HTTP transport. The generated
-            // store/admin services + bootstrap need a live backend, so they're
-            // out of scope for this gate.
+            // auto-discovery harness, the HTTP transport, and the admin
+            // session, service and tool bootstrap (against a stubbed SDK).
             include: [
+                "src/server.ts",
+                "src/services/admin-session.ts",
                 "src/services/competitor-discovery.ts",
+                "src/services/medusa-admin.ts",
                 "src/tools/**",
                 "src/http.ts"
             ],
