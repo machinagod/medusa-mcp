@@ -143,6 +143,23 @@ Claude will automatically discover the new Skill on next startup.
 
 Server runs at: [http://localhost:3000](http://localhost:3000)
 
+### Store-specific tools
+
+Besides Medusa's own admin API, the server has tools for the custom admin
+routes of the Higitotal store. Each needs its route on the backend.
+
+| Area                     | Tools                                                                                         |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| Page review              | `content_review_*`, `content_reviews_list`, `content_issue_*`, `content_issues_*`             |
+| Documents                | `document_review_*`, `document_reviews_list`, `product_document_*`, `product_documents_get`   |
+| Images                   | `product_image_*`, `product_images_*`                                                         |
+| Activity, portal         | `product_changes_list`, `lead_requests_list`, `portal_viewer_grants_*`                        |
+| Prices, attributes, sync | `competitor*`, `product_attributes_*`, `lead_stats`, `reorder_recommendations`, `moloni_sync` |
+
+Left out on purpose: the portal access sync, which takes the full list of who
+may sign in and would lock out anyone missing from it, and the bulk image and
+document backfills.
+
 ### Signing in over HTTP
 
 With `MCP_OAUTH_SECRET` set, each person signs in with their own Medusa admin

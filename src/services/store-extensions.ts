@@ -1,5 +1,12 @@
 import type { BackendCall, McpTool } from "../tools/types";
 import { defineTool } from "../utils/define-tools";
+import {
+    ID,
+    destructive,
+    page,
+    readOnly,
+    type Paging
+} from "../utils/tool-helpers";
 
 /**
  * Tools for the store's own admin routes: competitor analysis, product
@@ -17,36 +24,6 @@ export function defineStoreExtensionTools(call: BackendCall): McpTool[] {
         destructive(moloniSyncTool(call))
     ];
 }
-
-const DEFAULT_LIMIT = 50;
-/** Ids go into the path, so nothing that could change the route is allowed. */
-const ID = /^[\w-]+$/;
-
-interface Paging {
-    limit?: number;
-    offset?: number;
-}
-
-/** Pages a route that has no paging of its own and returns every row. */
-function page(name: string, rows: unknown[], input: Paging) {
-    const { offset = 0, limit = DEFAULT_LIMIT } = input;
-    return {
-        count: rows.length,
-        offset,
-        limit,
-        [name]: rows.slice(offset, offset + limit)
-    };
-}
-
-const readOnly = (tool: McpTool): McpTool => ({
-    ...tool,
-    annotations: { readOnlyHint: true }
-});
-
-const destructive = (tool: McpTool): McpTool => ({
-    ...tool,
-    annotations: { readOnlyHint: false, destructiveHint: true }
-});
 
 function competitorTools(call: BackendCall): McpTool[] {
     return [

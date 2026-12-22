@@ -7,7 +7,7 @@ import type MedusaStoreService from "../services/medusa-store";
  * by MedusaAdminService.request and handed to tool modules so they stay pure.
  */
 export type BackendCall = (
-    method: "get" | "post",
+    method: "get" | "post" | "delete",
     path: string,
     opts?: { query?: Record<string, unknown>; body?: Record<string, unknown> }
 ) => Promise<unknown>;
