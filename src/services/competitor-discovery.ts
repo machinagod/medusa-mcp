@@ -1,4 +1,5 @@
 import { defineTool } from "../utils/define-tools";
+import { writes } from "../utils/tool-helpers";
 import type { BackendCall, McpTool } from "../tools/types";
 
 /**
@@ -9,13 +10,55 @@ import type { BackendCall, McpTool } from "../tools/types";
  * Claude skill drives the queue through MCP tools instead of curl. Two queues:
  *  - forward (product-anchored): our product → find it at competitors
  *  - catalog (competitor-anchored): crawl a competitor's whole catalog → match
- * Plus parser self-correction (parser_issues / fix_parser) and a scrape trigger.
+ * Plus parser self-correction (parser_issues / fix_parser), a scrape trigger and
+ * a trigger for the backend's own (paid) product discovery.
  *
  * `call(method, path, { query?, body? })` performs the authenticated request and
  * returns the parsed JSON; it is injected so the tools stay pure and testable.
  */
 const BASE = "/admin/competitor-prices";
 const D = `${BASE}/discovery`;
+
+/** Same handful the backend defaults to: every product researched costs money. */
+const DEFAULT_RUN_PRODUCTS = 5;
+
+/** How long a run may hold the tool call open; MCP clients give up at about 60 s. */
+export const RUN_WAIT_MS = 45_000;
+
+const STILL_RUNNING = {
+    status: "running",
+    message:
+        "Discovery is still running in the backend. Follow researched_today in competitor_discovery_stats; do not start it again."
+};
+
+/**
+ * The backend answers only when the whole run is done, which can take minutes,
+ * and carries on if nobody is waiting. So wait a while for the report, then say
+ * it is still running. A failure after that has no caller left: log it.
+ */
+async function reportOrRunning(run: Promise<unknown>): Promise<unknown> {
+    let timer: NodeJS.Timeout | undefined;
+    let answered = false;
+    run.catch((error: unknown) => {
+        if (!answered) return;
+        console.error(
+            `competitor_discovery_run: no report: ${
+                error instanceof Error ? error.message : String(error)
+            }`
+        );
+    });
+    const timeout = new Promise((resolve) => {
+        timer = setTimeout(() => {
+            answered = true;
+            resolve(STILL_RUNNING);
+        }, RUN_WAIT_MS);
+    });
+    try {
+        return await Promise.race([run, timeout]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 export function defineCompetitorDiscoveryTools(call: BackendCall): McpTool[] {
     return [
@@ -169,6 +212,30 @@ export function defineCompetitorDiscoveryTools(call: BackendCall): McpTool[] {
             },
             handler: (input) =>
                 call("post", `${BASE}/scrape`, { body: { ...input } })
-        }))
+        })),
+        writes(
+            defineTool((z) => ({
+                name: "competitor_discovery_run",
+                description:
+                    "Start the store's own product discovery now: Claude searches the web for other shops selling our due products. COSTS MONEY per product and saves verified matches live, so only run it when the user asks. limit defaults to 5 and counts towards the daily limit. Returns product.status (done, paused, no_agent, already_running, limit_reached, aborted) with counts and estimated cost, or status running when it takes longer than 45 seconds.",
+                inputSchema: {
+                    limit: z
+                        .number()
+                        .int()
+                        .positive()
+                        .max(1000)
+                        .default(DEFAULT_RUN_PRODUCTS)
+                },
+                handler: (input) =>
+                    reportOrRunning(
+                        call("post", `${BASE}/discover`, {
+                            body: {
+                                mode: "product",
+                                limit: input.limit ?? DEFAULT_RUN_PRODUCTS
+                            }
+                        })
+                    )
+            }))
+        )
     ];
 }
