@@ -1,5 +1,6 @@
 import { defineContentReviewTools } from "../services/content-review";
 import { defineProductDocumentTools } from "../services/product-documents";
+import { defineProductDraftTools } from "../services/product-drafts";
 import { defineProductImageTools } from "../services/product-images";
 import { defineStoreActivityTools } from "../services/store-activity";
 import type { ToolModule } from "./types";
@@ -10,6 +11,7 @@ const storeContentModule: ToolModule = {
     defineTools: ({ request }) => [
         ...defineContentReviewTools(request),
         ...defineProductDocumentTools(request),
+        ...defineProductDraftTools(request),
         ...defineProductImageTools(request),
         ...defineStoreActivityTools(request)
     ]

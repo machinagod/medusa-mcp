@@ -152,6 +152,7 @@ routes of the Higitotal store. Each needs its route on the backend.
 | ------------------------ | --------------------------------------------------------------------------------------------- |
 | Page review              | `content_review_*`, `content_reviews_list`, `content_issue_*`, `content_issues_*`             |
 | Documents                | `document_review_*`, `document_reviews_list`, `product_document_*`, `product_documents_get`   |
+| New supplier products    | `product_drafts_list`, `product_draft_duplicates`, `product_draft_create` (never published)   |
 | Images                   | `product_image_*`, `product_images_*`                                                         |
 | Activity, portal         | `product_changes_list`, `lead_requests_list`, `portal_viewer_grants_*`                        |
 | Prices, attributes, sync | `competitor*`, `product_attributes_*`, `lead_stats`, `reorder_recommendations`, `moloni_sync` |
