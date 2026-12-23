@@ -17,7 +17,7 @@ const DOCUMENT_TYPES = [
     "outro"
 ] as const;
 
-const LANGUAGES = [
+export const LANGUAGES = [
     "pt",
     "multi-com-pt",
     "pt-BR",
@@ -29,7 +29,7 @@ const LANGUAGES = [
     "multi-sem-pt",
     "incerto"
 ] as const;
-const LANGUAGE_HELP =
+export const LANGUAGE_HELP =
     "multi-com-pt is multilingual with Portuguese, multi-sem-pt without it, incerto unknown.";
 
 /**

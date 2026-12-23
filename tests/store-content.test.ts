@@ -58,6 +58,7 @@ describe("store content tools", () => {
             "document_review_decide",
             "document_review_clear",
             "document_review_reanalyze",
+            "product_draft_create",
             "product_image_flag",
             "product_image_generate"
         ]);
@@ -68,6 +69,8 @@ describe("store content tools", () => {
             "content_issues_list",
             "document_reviews_list",
             "product_documents_get",
+            "product_drafts_list",
+            "product_draft_duplicates",
             "product_images_list",
             "product_image_duplicates",
             "product_image_trim_analysis",
@@ -92,6 +95,43 @@ describe("store content tools", () => {
             expect(t.name.length).toBeLessThanOrEqual(MAX_RAW_NAME);
             expect(t.inputSchema.type).toBe("object");
         }
+    });
+
+    it("creates a draft product with its sheet as the document", async () => {
+        const product = {
+            name: "Lixívia Gel 5L",
+            supplier: "Fornecedor",
+            moloni: { sale_unit: "Uni." },
+            flags: [{ severity: "low", detail: "Sem EAN" }]
+        };
+        await run("product_draft_create", {
+            ...product,
+            document_url: PDF,
+            document_language: "pt"
+        });
+        expect(call.mock.calls).toEqual([
+            [
+                "post",
+                "/admin/product-drafts",
+                {
+                    body: {
+                        ...product,
+                        document: { url: PDF, language: "pt" }
+                    }
+                }
+            ]
+        ]);
+        const refused = (over: object) =>
+            parse("product_draft_create", {
+                ...product,
+                document_url: PDF,
+                document_language: "pt",
+                ...over
+            }).success;
+        expect(refused({ document_url: "http://files.example/a.pdf" })).toBe(
+            false
+        );
+        expect(refused({ ean: "560 123" })).toBe(false);
     });
 
     it.each([
@@ -129,6 +169,13 @@ describe("store content tools", () => {
             { status: "mismatch" },
             `${REVIEW}/documents`,
             { status: "mismatch", limit: 20 }
+        ],
+        ["product_drafts_list", {}, "/admin/product-drafts", { limit: 20 }],
+        [
+            "product_draft_duplicates",
+            { name: "Balde", code: "HI1" },
+            "/admin/product-drafts/duplicates",
+            { name: "Balde", code: "HI1" }
         ],
         [
             "product_images_list",
