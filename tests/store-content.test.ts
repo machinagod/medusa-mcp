@@ -42,6 +42,7 @@ describe("store content tools", () => {
             "content_issue_decide",
             "content_issue_undo",
             "content_issue_delete",
+            "product_document_upload_link",
             "product_document_add",
             "product_document_update",
             "product_document_remove",
@@ -292,6 +293,18 @@ describe("store content tools", () => {
             { action: "add", ...added }
         ],
         [
+            "product_document_add",
+            { ...p1, ...added, replace: true },
+            `${DOCUMENTS}/prod_1`,
+            { action: "add", ...added, replace: true }
+        ],
+        [
+            "product_document_upload_link",
+            { ...p1, type: "catalogo", language: "es", replace: true },
+            `${DOCUMENTS}/prod_1/upload-link`,
+            { type: "catalogo", language: "es", replace: true }
+        ],
+        [
             "product_document_update",
             { ...p1, id: "legacy:spec", label: "" },
             `${DOCUMENTS}/prod_1`,
@@ -408,6 +421,14 @@ describe("store content tools", () => {
         ["product_images_delete", { ...p1, urls: [PHOTO] }],
         ["product_image_upload", { ...p1, source_url: "file:///etc/passwd" }],
         ["product_document_add", { ...p1, ...added, url: "javascript:x" }],
+        [
+            "product_document_add",
+            { ...p1, ...added, url: "http://files.example/a.pdf" }
+        ],
+        [
+            "product_document_upload_link",
+            { ...p1, type: "manual", language: "pt" }
+        ],
         ["portal_viewer_grants_revoke", { grant_id: "other_1" }]
     ])("%s rejects %j", (name, input) => {
         expect(parse(name, input).success).toBe(false);

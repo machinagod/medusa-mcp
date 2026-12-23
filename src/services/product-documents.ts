@@ -41,6 +41,8 @@ export function defineProductDocumentTools(call: BackendCall): McpTool[] {
         readOnly(reviewsListTool(call)),
         ...reviewWrites(call).map(writes),
         readOnly(documentsGetTool(call)),
+        // Like adding: what is sent there shows in the store at once.
+        destructive(uploadLinkTool(call)),
         ...documentChanges(call).map(destructive)
     ];
 }
@@ -148,6 +150,26 @@ function documentsGetTool(call: BackendCall): McpTool {
     }));
 }
 
+const REPLACE_HELP =
+    "true takes the place of the product's documents of the same type and language. Without it the store keeps showing the first one. The old files are kept.";
+
+function uploadLinkTool(call: BackendCall): McpTool {
+    return defineTool((z) => ({
+        name: "product_document_upload_link",
+        description:
+            'Gives a one-time address to add a PDF you have as a file (up to 25 MB) to a product: send it with curl -T file.pdf "<upload_url>". Good for 10 minutes and one upload. The document is in the store as soon as it is sent. For a PDF on the web, use product_document_add.',
+        inputSchema: {
+            product_id: z.string().regex(ID),
+            type: z.enum(DOCUMENT_TYPES),
+            language: z.enum(LANGUAGES).describe(LANGUAGE_HELP),
+            label: z.string().max(120).optional(),
+            replace: z.boolean().optional().describe(REPLACE_HELP)
+        },
+        handler: ({ product_id, ...body }: DocumentChange) =>
+            call("post", `${DOCUMENTS}/${product_id}/upload-link`, { body })
+    }));
+}
+
 interface DocumentChange {
     product_id: string;
     [field: string]: unknown;
@@ -165,13 +187,14 @@ function documentChanges(call: BackendCall): McpTool[] {
         defineTool((z) => ({
             name: "product_document_add",
             description:
-                "Adds a document to a product by its web address, which shoppers are then sent to; the file is not copied. Can change which technical sheet the store shows.",
+                "Adds a PDF of any type to a product from its public https address. The store keeps and serves its own copy; if it cannot download the PDF, nothing is added and the answer says why. Can change which technical sheet the store shows. For a PDF you have as a file, use product_document_upload_link.",
             inputSchema: {
                 product_id: z.string().regex(ID),
-                url: z.url({ protocol: /^https?$/ }).max(2000),
+                url: z.url({ protocol: /^https$/ }).max(2000),
                 type: z.enum(DOCUMENT_TYPES),
                 language: z.enum(LANGUAGES).describe(LANGUAGE_HELP),
-                label: z.string().max(120).optional()
+                label: z.string().max(120).optional(),
+                replace: z.boolean().optional().describe(REPLACE_HELP)
             },
             handler: (input: DocumentChange) => change("add", input)
         })),
