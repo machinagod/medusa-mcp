@@ -148,14 +148,15 @@ Server runs at: [http://localhost:3000](http://localhost:3000)
 Besides Medusa's own admin API, the server has tools for the custom admin
 routes of the Higitotal store. Each needs its route on the backend.
 
-| Area                     | Tools                                                                                         |
-| ------------------------ | --------------------------------------------------------------------------------------------- |
-| Page review              | `content_review_*`, `content_reviews_list`, `content_issue_*`, `content_issues_*`             |
-| Documents                | `document_review_*`, `document_reviews_list`, `product_document_*`, `product_documents_get`   |
-| New supplier products    | `product_drafts_list`, `product_draft_duplicates`, `product_draft_create` (never published)   |
-| Images                   | `product_image_*`, `product_images_*`                                                         |
-| Activity, portal         | `product_changes_list`, `lead_requests_list`, `portal_viewer_grants_*`                        |
-| Prices, attributes, sync | `competitor*`, `product_attributes_*`, `lead_stats`, `reorder_recommendations`, `moloni_sync` |
+| Area                     | Tools                                                                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page review              | `content_review_*`, `content_reviews_list`, `content_issue_*`, `content_issues_*`                                                               |
+| Documents                | `document_review_*`, `document_reviews_list`, `product_document_*`, `product_documents_get`                                                     |
+| New supplier products    | `product_drafts_list`, `product_draft_duplicates`, `product_draft_create` (never published)                                                     |
+| Images                   | `product_image_*`, `product_images_*`                                                                                                           |
+| Activity, portal         | `product_changes_list`, `lead_requests_list`, `portal_viewer_grants_*`                                                                          |
+| Checkout                 | `checkout_settings_*`, `checkout_setup` (lists what is missing unless `dry_run` is false), `checkout_courier_price`, `store_tester_link_create` |
+| Prices, attributes, sync | `competitor*`, `product_attributes_*`, `lead_stats`, `reorder_recommendations`, `moloni_sync`                                                   |
 
 Left out on purpose: the portal access sync, which takes the full list of who
 may sign in and would lock out anyone missing from it, and the bulk image and
