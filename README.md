@@ -155,6 +155,7 @@ routes of the Higitotal store. Each needs its route on the backend.
 | New supplier products    | `product_drafts_list`, `product_draft_duplicates`, `product_draft_create` (never published)   |
 | Images                   | `product_image_*`, `product_images_*`                                                         |
 | Activity, portal         | `product_changes_list`, `lead_requests_list`, `portal_viewer_grants_*`                        |
+| Checkout                 | `checkout_settings_*`, `checkout_setup` (lists what is missing unless `dry_run` is false)     |
 | Prices, attributes, sync | `competitor*`, `product_attributes_*`, `lead_stats`, `reorder_recommendations`, `moloni_sync` |
 
 Left out on purpose: the portal access sync, which takes the full list of who
