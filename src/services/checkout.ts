@@ -27,11 +27,13 @@ function getSettingsTool(call: BackendCall): McpTool {
     }));
 }
 
-type Settings = Record<string, unknown> & {
+interface Groups {
     own_normal: object;
     own_long: object;
     courier: object;
-};
+}
+type Settings = Record<string, unknown> & Groups;
+type Change = Record<string, unknown> & Partial<Groups>;
 
 function setSettingsTool(call: BackendCall): McpTool {
     return defineTool((z) => {
@@ -88,7 +90,7 @@ function setSettingsTool(call: BackendCall): McpTool {
                         "Replaces the list of who gets each new order. Empty: nobody."
                     )
             },
-            handler: async (input) => {
+            handler: async (input: Change) => {
                 // The route takes the whole settings, so read them first.
                 const { settings } = (await call(
                     "get",
