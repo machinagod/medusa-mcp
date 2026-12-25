@@ -40,7 +40,12 @@ describe("checkout tools", () => {
                 "checkout_settings_set",
                 { readOnlyHint: false, destructiveHint: true }
             ],
-            ["checkout_setup", { readOnlyHint: false, destructiveHint: true }]
+            ["checkout_setup", { readOnlyHint: false, destructiveHint: true }],
+            ["checkout_courier_price", { readOnlyHint: true }],
+            [
+                "store_tester_link_create",
+                { readOnlyHint: false, destructiveHint: true }
+            ]
         ]);
     });
 
@@ -95,6 +100,30 @@ describe("checkout tools", () => {
             own_long: { ...settings.own_long, enabled: true },
             own_normal: { enabled: true, steps: [{ from: 0, fee: 7 }] }
         });
+    });
+
+    it("asks the courier for a price", async () => {
+        const body = {
+            postal_code: "1100-001",
+            items: [{ sku: "PA1", quantity: 2 }]
+        };
+        await run("checkout_courier_price", body);
+        expect(call.mock.calls).toEqual([
+            ["post", "/admin/checkout/courier-price", { body }]
+        ]);
+        expect(
+            parse("checkout_courier_price", { ...body, items: [] }).success
+        ).toBe(false);
+    });
+
+    it("makes a tester's link", async () => {
+        await run("store_tester_link_create", { name: "Ana", days: 7 });
+        expect(call.mock.calls).toEqual([
+            ["post", "/admin/store-testers", { body: { name: "Ana", days: 7 } }]
+        ]);
+        expect(
+            parse("store_tester_link_create", { name: "Ana", days: 91 }).success
+        ).toBe(false);
     });
 
     it("refuses a wrong email, box or an unknown setting before asking the store", () => {

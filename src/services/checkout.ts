@@ -13,7 +13,9 @@ export function defineCheckoutTools(call: BackendCall): McpTool[] {
     return [
         readOnly(getSettingsTool(call)),
         destructive(setSettingsTool(call)),
-        destructive(setupTool(call))
+        destructive(setupTool(call)),
+        readOnly(courierPriceTool(call)),
+        destructive(testerLinkTool(call))
     ];
 }
 
@@ -21,7 +23,7 @@ function getSettingsTool(call: BackendCall): McpTool {
     return defineTool(() => ({
         name: "checkout_settings_get",
         description:
-            "The shop's checkout settings: our own delivery fees (EUR without VAT, by value of the products), the courier and its standard box in cm, whether companies may ask for an invoice, and who gets an email for each new order.",
+            "The shop's checkout settings: the courier (the normal delivery) and its standard box in cm, our own vans (own_normal, only for orders the courier can't take: on or off, and their fees in EUR without VAT by value of the products), whether companies may ask for an invoice, and who gets an email for each new order.",
         inputSchema: {},
         handler: () => call("get", `${CHECKOUT}/settings`)
     }));
@@ -60,8 +62,12 @@ function setSettingsTool(call: BackendCall): McpTool {
             description:
                 "Changes the shop's checkout settings. Send only what changes: the rest stays as it is. Prices and emails here reach customers and staff, so set only what a person asked for.",
             inputSchema: {
-                own_normal: delivery.describe("Our vans, on normal routes."),
-                own_long: delivery.describe("Our vans, on long runs."),
+                own_normal: delivery.describe(
+                    "Our vans, only for orders the courier can't take. enabled: false turns them off everywhere."
+                ),
+                own_long: delivery.describe(
+                    "Our vans also in the areas marked as long runs, with their own fees."
+                ),
                 courier: z
                     .strictObject({
                         enabled: z.boolean(),
@@ -128,5 +134,41 @@ function setupTool(call: BackendCall): McpTool {
             call("post", `${CHECKOUT}/setup`, {
                 body: { dryRun: input.dry_run ?? true }
             })
+    }));
+}
+
+function courierPriceTool(call: BackendCall): McpTool {
+    return defineTool((z) => ({
+        name: "checkout_courier_price",
+        description:
+            'What the courier would charge to deliver some products from our warehouse: EUR without VAT, with the parcels it was asked about. Only a price: nothing is booked. "refused" means the courier can\'t take them (a chemical, over 30 kg, or no size and no box), "no_answer" that it didn\'t reply. A line with size_cm null travels in our standard box.',
+        inputSchema: {
+            postal_code: z
+                .string()
+                .describe("Where it goes, in Portugal: 1100-001."),
+            items: z
+                .array(
+                    z.strictObject({
+                        sku: z.string().min(1),
+                        quantity: z.number().int().min(1).max(1000)
+                    })
+                )
+                .min(1)
+                .max(100)
+        },
+        handler: (body) => call("post", `${CHECKOUT}/courier-price`, { body })
+    }));
+}
+
+function testerLinkTool(call: BackendCall): McpTool {
+    return defineTool((z) => ({
+        name: "store_tester_link_create",
+        description:
+            'Makes a private link, as "Testes da loja" does in the store admin. The browser that opens it sees what the store flags show to testers (prices, checkout) until it expires. Anyone with the link gets the same, so give it only to the person who asked, never on a shared page. /pt/teste?sair=1 on the shop leaves the test mode.',
+        inputSchema: {
+            name: z.string().trim().min(1).max(60).describe("Who it is for."),
+            days: z.number().int().min(1).max(90).optional()
+        },
+        handler: (body) => call("post", "/admin/store-testers", { body })
     }));
 }
