@@ -149,12 +149,16 @@ export function defineCompetitorDiscoveryTools(call: BackendCall): McpTool[] {
         defineTool((z) => ({
             name: "competitor_discovery_fix_parser",
             description:
-                "Apply a corrected scraper_key / scraper_hints to a competitor (or deactivate a login-gated store).",
+                "Apply a corrected scraper_key / scraper_hints / price_tax_basis to a competitor (or deactivate a login-gated store).",
             inputSchema: {
                 competitor_id: z.string().optional(),
                 competitor_handle: z.string().optional(),
                 scraper_key: z.string().optional(),
                 scraper_hints: z.record(z.string(), z.unknown()).optional(),
+                price_tax_basis: z
+                    .enum(["incl", "excl"])
+                    .optional()
+                    .describe("Do the shop's listed prices include VAT?"),
                 deactivate: z.boolean().optional()
             },
             handler: (input) =>
