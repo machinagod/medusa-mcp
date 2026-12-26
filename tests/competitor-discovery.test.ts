@@ -112,6 +112,23 @@ describe("competitor-discovery tools", () => {
         );
     });
 
+    it("fix_parser sets whether a shop's prices include VAT", async () => {
+        const fixParser = tool("competitor_discovery_fix_parser");
+        await fixParser.handler({
+            competitor_handle: "x",
+            price_tax_basis: "incl"
+        });
+        expect(call).toHaveBeenCalledWith(
+            "post",
+            "/admin/competitor-prices/discovery/fix-parser",
+            { body: { competitor_handle: "x", price_tax_basis: "incl" } }
+        );
+
+        const basis = fixParser.inputSchema.price_tax_basis;
+        expect(basis.safeParse("excl").success).toBe(true);
+        expect(basis.safeParse("unknown").success).toBe(false);
+    });
+
     it("scrape hits the non-discovery scrape route", async () => {
         await tool("competitor_discovery_scrape").handler({ force: true });
         expect(call).toHaveBeenCalledWith(
