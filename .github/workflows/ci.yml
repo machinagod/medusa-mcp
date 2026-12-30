@@ -49,8 +49,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # The AWS mirror the Dockerfile names (for Railway) limits anonymous
-      # downloads per address, and GitHub's runners share theirs, so it often
-      # answers 429 here. Pull the same tag from Docker Hub instead.
+      # downloads per address, and GitHub's runners share theirs, so it can
+      # answer 429 here. Pull the same tag from Docker Hub instead.
       - name: Build image
         run: |
           tag=$(sed -n 's|^ARG NODE_IMAGE=public.ecr.aws/docker/library/||p' Dockerfile)
