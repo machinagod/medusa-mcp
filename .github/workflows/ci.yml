@@ -48,5 +48,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # The AWS mirror the Dockerfile names (for Railway) limits anonymous
+      # downloads per address, and GitHub's runners share theirs, so it often
+      # answers 429 here. Pull the same tag from Docker Hub instead.
       - name: Build image
-        run: docker build -t medusa-mcp:ci .
+        run: |
+          tag=$(sed -n 's|^ARG NODE_IMAGE=public.ecr.aws/docker/library/||p' Dockerfile)
+          test -n "$tag"
+          docker build --build-arg "NODE_IMAGE=docker.io/library/$tag" -t medusa-mcp:ci .
